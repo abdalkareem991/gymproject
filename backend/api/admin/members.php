@@ -13,8 +13,8 @@ if ($method === 'GET') {
     try {
         $like = '%' . addcslashes($term, '%_\\') . '%';
         $query = db()->prepare(
-            'SELECT id, SUBSTRING_INDEX(full_name, \' \', 1) AS first_name, '
-            . 'TRIM(SUBSTRING(full_name, CHAR_LENGTH(SUBSTRING_INDEX(full_name, \' \', 1)) + 1)) AS last_name, '
+            'SELECT id, SPLIT_PART(full_name, \' \', 1) AS first_name, '
+            . 'BTRIM(SUBSTRING(full_name FROM CHAR_LENGTH(SPLIT_PART(full_name, \' \', 1)) + 1)) AS last_name, '
             . 'email, phone, status, created_at FROM users '
             . 'WHERE role = \'MEMBER\' AND (email LIKE :email OR phone LIKE :phone OR full_name LIKE :full_name) '
             . 'ORDER BY full_name LIMIT 30'
@@ -62,7 +62,7 @@ try {
             'phone' => $phone === '' ? null : $phone,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         ]);
-        json_success(['member_id' => (int) db()->lastInsertId()], 'Member account created.', 201);
+        json_success(['member_id' => (int) db_last_insert_id(db())], 'Member account created.', 201);
     }
 
     $memberId = positive_id($input['member_id'] ?? null);
@@ -92,7 +92,7 @@ try {
     }
     json_success(['member_id' => $memberId, 'status' => 'INACTIVE'], 'Member account deactivated.');
 } catch (PDOException $exception) {
-    if ($exception->getCode() === '23000') json_error('An account with this email or phone number already exists.', 409);
+    if (in_array($exception->getCode(), ['23000', '23505'], true)) json_error('An account with this email or phone number already exists.', 409);
     error_log('Administrator member change failed: ' . $exception->getMessage());
     json_error('The member account could not be updated right now.', 500);
 } catch (Throwable $exception) {

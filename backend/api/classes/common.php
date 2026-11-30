@@ -26,14 +26,14 @@ function classes_active_membership(PDO $pdo, int $userId, bool $lock = false): a
         'SELECT m.id, m.start_date, m.end_date, p.monthly_class_limit, p.term_class_limit '
         . 'FROM memberships m JOIN plans p ON p.id = m.plan_id '
         . 'WHERE m.member_id = :member_id AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
-        . 'AND m.start_date <= UTC_DATE() AND m.end_date >= UTC_DATE() '
+        . 'AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE '
         . 'ORDER BY m.end_date DESC LIMIT 1' . ($lock ? ' FOR UPDATE' : '')
     );
     $statement->execute(['member_id' => $userId]);
     return $statement->fetch();
 }
 
-/** Parse a timezone-aware ISO date-time and normalize it for MySQL UTC storage. */
+/** Parse a timezone-aware ISO date-time and normalize it for PostgreSQL UTC storage. */
 function classes_parse_datetime(mixed $value, string $field): DateTimeImmutable
 {
     $date = parse_utc_datetime($value);

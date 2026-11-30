@@ -120,8 +120,8 @@ try {
 
     $save = $pdo->prepare(
         'INSERT INTO class_bookings (class_id, member_id, status, booked_at, cancelled_at) '
-        . 'VALUES (:class_id, :member_id, \'BOOKED\', UTC_TIMESTAMP(), NULL) '
-        . 'ON DUPLICATE KEY UPDATE status = \'BOOKED\', booked_at = UTC_TIMESTAMP(), cancelled_at = NULL'
+        . 'VALUES (:class_id, :member_id, \'BOOKED\', CURRENT_TIMESTAMP, NULL) '
+        . 'ON CONFLICT (class_id, member_id) DO UPDATE SET status = \'BOOKED\', booked_at = CURRENT_TIMESTAMP, cancelled_at = NULL'
     );
     $save->execute(['class_id' => $classId, 'member_id' => $member['id']]);
     $pdo->commit();

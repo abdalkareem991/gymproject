@@ -30,7 +30,7 @@ try {
     $account = $pdo->prepare('SELECT id FROM users WHERE id = :id AND status = \'ACTIVE\' FOR UPDATE');
     $account->execute(['id' => $member['id']]);
     if (!$account->fetch()) { $pdo->rollBack(); json_error('Your account is not active.', 403); }
-    $planQuery = $pdo->prepare('SELECT id, duration_days, price FROM plans WHERE id = :id AND is_active = 1 FOR UPDATE');
+    $planQuery = $pdo->prepare('SELECT id, duration_days, price FROM plans WHERE id = :id AND is_active = TRUE FOR UPDATE');
     $planQuery->execute(['id' => $planId]);
     $plan = $planQuery->fetch();
     if (!$plan) { $pdo->rollBack(); json_error('Choose an available membership plan.', 404); }
@@ -39,7 +39,7 @@ try {
     if ($pending->fetch()) { $pdo->rollBack(); json_error('You already have a membership request waiting for review.', 409); }
     $current = $pdo->prepare(
         'SELECT end_date FROM memberships WHERE member_id = :id AND status IN (\'ACTIVE\', \'EXPIRING\') '
-        . 'AND end_date >= UTC_DATE() ORDER BY end_date DESC LIMIT 1 FOR UPDATE'
+        . 'AND end_date >= CURRENT_DATE ORDER BY end_date DESC LIMIT 1 FOR UPDATE'
     );
     $current->execute(['id' => $member['id']]);
     $currentEnd = $current->fetchColumn();
@@ -50,7 +50,7 @@ try {
         . 'VALUES (:member_id, :plan_id, :starts, :ends, \'PENDING\')'
     );
     $insert->execute(['member_id' => $member['id'], 'plan_id' => $planId, 'starts' => $starts->format('Y-m-d'), 'ends' => $ends->format('Y-m-d')]);
-    $id = (int) $pdo->lastInsertId();
+    $id = (int) db_last_insert_id($pdo);
     $pdo->commit();
     json_success([
         'membership_id' => $id,

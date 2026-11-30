@@ -560,11 +560,20 @@ function renderUserDirectory() {
     save.type = "button";
     save.className = "secondary-button save-user-button";
     save.textContent = t("apply", "Apply");
+    save.disabled = true;
+    const updateSaveState = () => {
+      save.disabled = roleSelect.value === user.role && statusSelect.value === user.status;
+    };
+    roleSelect.addEventListener("change", updateSaveState);
+    statusSelect.addEventListener("change", updateSaveState);
     save.addEventListener("click", async () => {
       const changes = { user_id: user.id };
       if (roleSelect.value !== user.role) changes.role = roleSelect.value;
       if (statusSelect.value !== user.status) changes.status = statusSelect.value;
-      if (Object.keys(changes).length === 1) return;
+      if (Object.keys(changes).length === 1) {
+        save.disabled = true;
+        return;
+      }
       if (!window.confirm(`${t("confirmUserChange", "Apply this account change for")} ${user.full_name}?`)) return;
       save.disabled = true;
       try {

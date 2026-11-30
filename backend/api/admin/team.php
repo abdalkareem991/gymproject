@@ -8,8 +8,8 @@ $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($method === 'GET') {
     try {
         $team = db()->query(
-            'SELECT id, SUBSTRING_INDEX(full_name, \' \', 1) AS first_name, '
-            . 'TRIM(SUBSTRING(full_name, CHAR_LENGTH(SUBSTRING_INDEX(full_name, \' \', 1)) + 1)) AS last_name, '
+            'SELECT id, SPLIT_PART(full_name, \' \', 1) AS first_name, '
+            . 'BTRIM(SUBSTRING(full_name FROM CHAR_LENGTH(SPLIT_PART(full_name, \' \', 1)) + 1)) AS last_name, '
             . 'email, role, status, created_at FROM users '
             . 'WHERE role IN (\'STAFF\', \'TRAINER\') ORDER BY role, full_name LIMIT 200'
         )->fetchAll();
@@ -25,11 +25,11 @@ if ($method === 'GET') {
             . 'ORDER BY pay.paid_at DESC, pay.id DESC LIMIT 1) AS price_paid, '
             . '(SELECT pay.currency FROM payments pay WHERE pay.membership_id = m.id AND pay.status = \'COMPLETED\' '
             . 'ORDER BY pay.paid_at DESC, pay.id DESC LIMIT 1) AS price_currency, '
-            . 'CASE WHEN m.id IS NULL THEN NULL ELSE DATEDIFF(m.end_date, UTC_DATE()) END AS days_remaining '
+            . 'CASE WHEN m.id IS NULL THEN NULL ELSE (m.end_date - CURRENT_DATE) END AS days_remaining '
             . 'FROM users u LEFT JOIN memberships m ON m.id = ('
             . 'SELECT candidate.id FROM memberships candidate WHERE candidate.member_id = u.id '
             . 'ORDER BY CASE WHEN candidate.status IN (\'ACTIVE\', \'EXPIRING\') '
-            . 'AND candidate.start_date <= UTC_DATE() AND candidate.end_date >= UTC_DATE() THEN 0 ELSE 1 END, '
+            . 'AND candidate.start_date <= CURRENT_DATE AND candidate.end_date >= CURRENT_DATE THEN 0 ELSE 1 END, '
             . 'candidate.created_at DESC, candidate.id DESC LIMIT 1) '
             . 'LEFT JOIN plans p ON p.id = m.plan_id ORDER BY u.created_at DESC, u.id DESC'
         )->fetchAll();
@@ -144,7 +144,7 @@ try {
     ]);
     json_success([
         'user' => [
-            'id' => (int) db()->lastInsertId(),
+            'id' => (int) db_last_insert_id(db()),
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => $email,
@@ -153,7 +153,7 @@ try {
         ],
     ], ucfirst(strtolower($role)) . ' account created.', 201);
 } catch (PDOException $exception) {
-    if ($exception->getCode() === '23000') {
+    if (in_array($exception->getCode(), ['23000', '23505'], true)) {
         json_error('An account with this email or phone number already exists.', 409);
     }
     error_log('Team account creation failed: ' . $exception->getMessage());

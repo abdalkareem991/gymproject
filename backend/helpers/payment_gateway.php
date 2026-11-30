@@ -9,7 +9,7 @@ interface PaymentGateway
     /** @return array{checkout_url:string, provider_reference:string} */
     public function createCheckout(array $order): array;
 
-    /** @return array{order_reference:string, provider_reference:string, status:string, amount:string, currency:string}|null */
+    /** @return array{order_reference:string, provider_reference:string, status:string, amount:string, currency:string, card_brand?:string, card_last4?:string}|null */
     public function verifyWebhook(string $payload, array $headers): ?array;
 }
 

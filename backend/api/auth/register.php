@@ -47,7 +47,7 @@ try {
         'password_hash' => password_hash($password, PASSWORD_DEFAULT),
     ]);
     $user = [
-        'id' => (int) db()->lastInsertId(),
+        'id' => (int) db_last_insert_id(db()),
         'first_name' => $firstName,
         'last_name' => $lastName,
         'email' => $email,
@@ -58,7 +58,7 @@ try {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     json_success(['user' => $user, 'csrf_token' => $_SESSION['csrf_token']], 'Your account is ready.', 201);
 } catch (PDOException $exception) {
-    if ($exception->getCode() === '23000') {
+    if (in_array($exception->getCode(), ['23000', '23505'], true)) {
         json_error('An account with this email or phone number already exists.', 409);
     }
     error_log('Registration failed: ' . $exception->getMessage());

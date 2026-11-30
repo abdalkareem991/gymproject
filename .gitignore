@@ -1,2 +1,4 @@
-﻿backend/database/backups/
-
+backend/database/backups/
+.env
+.env.*
+!.env.example

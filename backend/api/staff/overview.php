@@ -8,32 +8,32 @@ staff_user();
 try {
     $attendance = db()->query(
         'SELECT a.id, a.check_in_at, a.check_out_at, '
-        . 'SUBSTRING_INDEX(u.full_name, \' \', 1) AS first_name, '
-        . 'TRIM(SUBSTRING(u.full_name, CHAR_LENGTH(SUBSTRING_INDEX(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
+        . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
+        . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
         . 'm.status AS membership_status, p.title AS plan_name '
         . 'FROM attendance_logs a JOIN users u ON u.id = a.member_id '
         . 'LEFT JOIN memberships m ON m.id = a.membership_id LEFT JOIN plans p ON p.id = m.plan_id '
-        . 'WHERE a.check_in_at >= UTC_DATE() ORDER BY a.check_in_at DESC LIMIT 25'
+        . 'WHERE a.check_in_at >= CURRENT_DATE ORDER BY a.check_in_at DESC LIMIT 25'
     )->fetchAll();
     $payments = db()->query(
         'SELECT p.id, p.amount, p.currency, p.method, p.paid_at, '
-        . 'SUBSTRING_INDEX(u.full_name, \' \', 1) AS first_name, '
-        . 'TRIM(SUBSTRING(u.full_name, CHAR_LENGTH(SUBSTRING_INDEX(u.full_name, \' \', 1)) + 1)) AS last_name, u.email '
+        . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
+        . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, u.email '
         . 'FROM payments p JOIN users u ON u.id = p.member_id '
-        . 'WHERE p.method IN (\'CASH\', \'BANK_TRANSFER\') AND p.status = \'COMPLETED\' AND p.paid_at >= UTC_DATE() '
+        . 'WHERE p.method IN (\'CASH\', \'BANK_TRANSFER\') AND p.status = \'COMPLETED\' AND p.paid_at >= CURRENT_DATE '
         . 'ORDER BY p.paid_at DESC LIMIT 20'
     )->fetchAll();
-    $checkins = db()->query('SELECT COUNT(*) FROM attendance_logs WHERE check_in_at >= UTC_DATE()')->fetchColumn();
+    $checkins = db()->query('SELECT COUNT(*) FROM attendance_logs WHERE check_in_at >= CURRENT_DATE')->fetchColumn();
     $inside = db()->query('SELECT COUNT(DISTINCT member_id) FROM attendance_logs WHERE check_out_at IS NULL')->fetchColumn();
     $activeMembers = db()->query(
         'SELECT COUNT(DISTINCT m.member_id) FROM memberships m JOIN users u ON u.id = m.member_id '
         . 'WHERE u.role = \'MEMBER\' AND u.status = \'ACTIVE\' AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
-        . 'AND m.start_date <= UTC_DATE() AND m.end_date >= UTC_DATE()'
+        . 'AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE'
     )->fetchColumn();
     $pendingMemberships = db()->query('SELECT COUNT(*) FROM memberships WHERE status = \'PENDING\'')->fetchColumn();
     $revenueQuery = db()->query(
         'SELECT currency, COALESCE(SUM(amount), 0) AS total FROM payments '
-        . 'WHERE method IN (\'CASH\', \'BANK_TRANSFER\') AND status = \'COMPLETED\' AND paid_at >= UTC_DATE() '
+        . 'WHERE method IN (\'CASH\', \'BANK_TRANSFER\') AND status = \'COMPLETED\' AND paid_at >= CURRENT_DATE '
         . 'GROUP BY currency ORDER BY currency'
     );
     $cashTotals = array_map(static fn (array $row): array => [

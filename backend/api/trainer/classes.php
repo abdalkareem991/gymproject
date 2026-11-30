@@ -10,8 +10,8 @@ if ($method === 'GET') {
         $where = $user['role'] === 'ADMIN' ? '' : 'WHERE c.trainer_id = :trainer_id';
         $query = db()->prepare(
             'SELECT c.id, c.trainer_id, c.title, c.description, ct.name AS class_type, c.starts_at, c.ends_at, '
-            . 'c.capacity, c.status, SUBSTRING_INDEX(t.full_name, \' \', 1) AS trainer_first_name, '
-            . 'TRIM(SUBSTRING(t.full_name, CHAR_LENGTH(SUBSTRING_INDEX(t.full_name, \' \', 1)) + 1)) AS trainer_last_name, '
+            . 'c.capacity, c.status, SPLIT_PART(t.full_name, \' \', 1) AS trainer_first_name, '
+            . 'BTRIM(SUBSTRING(t.full_name FROM CHAR_LENGTH(SPLIT_PART(t.full_name, \' \', 1)) + 1)) AS trainer_last_name, '
             . 'COUNT(DISTINCT CASE WHEN b.status <> \'CANCELLED\' THEN b.id END) AS booked_count '
             . 'FROM fitness_classes c JOIN users t ON t.id = c.trainer_id '
             . 'JOIN class_types ct ON ct.id = c.class_type_id '
@@ -36,8 +36,8 @@ if ($method === 'GET') {
         $trainers = [];
         if ($user['role'] === 'ADMIN') {
             $trainers = db()->query(
-                'SELECT id, SUBSTRING_INDEX(full_name, \' \', 1) AS first_name, '
-                . 'TRIM(SUBSTRING(full_name, CHAR_LENGTH(SUBSTRING_INDEX(full_name, \' \', 1)) + 1)) AS last_name '
+                'SELECT id, SPLIT_PART(full_name, \' \', 1) AS first_name, '
+                . 'BTRIM(SUBSTRING(full_name FROM CHAR_LENGTH(SPLIT_PART(full_name, \' \', 1)) + 1)) AS last_name '
                 . 'FROM users WHERE role = \'TRAINER\' AND status = \'ACTIVE\' ORDER BY full_name'
             )->fetchAll();
             foreach ($trainers as &$trainer) {
@@ -95,9 +95,9 @@ try {
         json_error('Choose an active trainer account.', 422);
     }
 
-    $pdo->exec("INSERT IGNORE INTO class_types (name, description) VALUES ('General Training', 'General gym training session')");
+    $pdo->exec("INSERT INTO class_types (name, description) VALUES ('General Training', 'General gym training session') ON CONFLICT (name) DO NOTHING");
     $classTypeId = (int) $pdo->query("SELECT id FROM class_types WHERE name = 'General Training' LIMIT 1")->fetchColumn();
-    $pdo->exec("INSERT IGNORE INTO rooms (name, capacity, description) VALUES ('Main Gym', 500, 'Main training floor')");
+    $pdo->exec("INSERT INTO rooms (name, capacity, description) VALUES ('Main Gym', 500, 'Main training floor') ON CONFLICT (name) DO NOTHING");
     $roomId = (int) $pdo->query("SELECT id FROM rooms WHERE name = 'Main Gym' LIMIT 1")->fetchColumn();
     $roomLock = $pdo->prepare('SELECT id FROM rooms WHERE id = :id FOR UPDATE');
     $roomLock->execute(['id' => $roomId]);
@@ -132,7 +132,7 @@ try {
         'ends_at' => $endsAt->format('Y-m-d H:i:s'),
         'capacity' => $capacity,
     ]);
-    $classId = (int) $pdo->lastInsertId();
+    $classId = (int) db_last_insert_id($pdo);
     $pdo->commit();
     json_success(['class_id' => $classId], 'Class scheduled successfully.', 201);
 } catch (Throwable $exception) {

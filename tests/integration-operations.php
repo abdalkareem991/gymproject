@@ -148,7 +148,7 @@ try {
     echo "PASS: administrator can find a member\n";
     $passed++;
 
-    $today = (string) $pdo->query('SELECT UTC_DATE()')->fetchColumn();
+    $today = (string) $pdo->query('SELECT CURRENT_DATE')->fetchColumn();
     $activation = operations_expect(operations_request($baseUrl, 'api/admin/memberships.php', $cookieFiles['admin'], 'POST', [
         'user_id' => $ids['member'],
         'plan_id' => $ids['plan'],

@@ -30,8 +30,8 @@ $endExclusive = $to->modify('+1 day');
 try {
     if ($type === 'payments') {
         $sql = 'SELECT p.id, p.paid_at AS payment_date, '
-            . 'SUBSTRING_INDEX(u.full_name, \' \', 1) AS first_name, '
-            . 'TRIM(SUBSTRING(u.full_name, CHAR_LENGTH(SUBSTRING_INDEX(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
+            . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
+            . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
             . 'p.amount, p.currency, p.method, p.status, p.transaction_reference, p.notes '
             . 'FROM payments p JOIN users u ON u.id = p.member_id '
             . 'WHERE p.paid_at >= :start AND p.paid_at < :end ORDER BY p.paid_at, p.id';
@@ -41,11 +41,11 @@ try {
         ];
     } else {
         $sql = 'SELECT a.id, a.check_in_at, a.check_out_at, a.entry_method, a.notes, '
-            . 'SUBSTRING_INDEX(member.full_name, \' \', 1) AS member_first_name, '
-            . 'TRIM(SUBSTRING(member.full_name, CHAR_LENGTH(SUBSTRING_INDEX(member.full_name, \' \', 1)) + 1)) AS member_last_name, '
+            . 'SPLIT_PART(member.full_name, \' \', 1) AS member_first_name, '
+            . 'BTRIM(SUBSTRING(member.full_name FROM CHAR_LENGTH(SPLIT_PART(member.full_name, \' \', 1)) + 1)) AS member_last_name, '
             . 'member.email AS member_email, '
-            . 'SUBSTRING_INDEX(staff.full_name, \' \', 1) AS staff_first_name, '
-            . 'TRIM(SUBSTRING(staff.full_name, CHAR_LENGTH(SUBSTRING_INDEX(staff.full_name, \' \', 1)) + 1)) AS staff_last_name '
+            . 'SPLIT_PART(staff.full_name, \' \', 1) AS staff_first_name, '
+            . 'BTRIM(SUBSTRING(staff.full_name FROM CHAR_LENGTH(SPLIT_PART(staff.full_name, \' \', 1)) + 1)) AS staff_last_name '
             . 'FROM attendance_logs a JOIN users member ON member.id = a.member_id '
             . 'LEFT JOIN users staff ON staff.id = a.checked_in_by '
             . 'WHERE a.check_in_at >= :start AND a.check_in_at < :end ORDER BY a.check_in_at, a.id';

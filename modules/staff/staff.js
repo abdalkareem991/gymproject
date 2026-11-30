@@ -156,7 +156,7 @@ function renderDirectory(members) {
   if (!members.length) {
     const row = document.createElement("tr");
     const cell = safeText("td", "empty-cell", t("staffNoDirectoryResults"));
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     row.append(cell);
     body.append(row);
     return;
@@ -170,18 +170,56 @@ function renderDirectory(members) {
     const plan = safeText("td", "", member.plan_name || t("staffNoPlan"));
     const durationText = member.days_remaining == null ? "-" : `${member.days_remaining} ${t("staffDays")}`;
     const duration = safeText("td", "", durationText);
-    const status = document.createElement("td");
-    status.append(safeText("span", `status-pill status-${String(member.membership_status || "inactive").toLowerCase()}`, statusLabel(member.membership_status)));
+    const accountStatus = document.createElement("td");
+    accountStatus.append(safeText("span", `status-pill status-${String(member.account_status || "inactive").toLowerCase()}`, statusLabel(member.account_status)));
+    const membershipStatus = document.createElement("td");
+    membershipStatus.append(safeText("span", `status-pill status-${String(member.membership_status || "inactive").toLowerCase()}`, statusLabel(member.membership_status)));
     const actions = document.createElement("td");
-    const select = safeText("button", "row-select", t("staffSelect"));
-    select.type = "button";
-    select.addEventListener("click", () => {
-      chooseMember(member);
-      $("#member-search").value = member.member_code || member.email || String(member.id);
-      document.querySelector("#gate").scrollIntoView({ behavior: "smooth" });
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "member-row-actions";
+    const accountSelect = document.createElement("select");
+    accountSelect.className = "row-select";
+    accountSelect.setAttribute("aria-label", `${t("staffChangeAccountStatus")} · ${personName(member)}`);
+    for (const statusValue of ["ACTIVE", "INACTIVE", "SUSPENDED", "DISABLED"]) {
+      accountSelect.add(new Option(statusLabel(statusValue), statusValue));
+    }
+    accountSelect.value = member.account_status;
+    const saveStatus = safeText("button", "button button-secondary", t("staffApply"));
+    saveStatus.type = "button";
+    saveStatus.disabled = true;
+    accountSelect.addEventListener("change", () => {
+      saveStatus.disabled = accountSelect.value === member.account_status;
     });
-    actions.append(select);
-    row.append(id, name, phone, email, plan, duration, status, actions);
+    saveStatus.addEventListener("click", async () => {
+      if (accountSelect.value === member.account_status) return;
+      saveStatus.disabled = true;
+      try {
+        await requestJson("api/staff/members.php", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": state.csrfToken },
+          body: JSON.stringify({ member_id: member.id, status: accountSelect.value }),
+        });
+        announce(t("staffMemberStatusUpdated"));
+        await Promise.all([loadDirectory(), refreshOverview()]);
+        if (state.member?.id === member.id) await refreshSelectedMember();
+      } catch (error) {
+        announce(error.message);
+        saveStatus.disabled = false;
+      }
+    });
+    actionGroup.append(accountSelect, saveStatus);
+    if (member.account_status === "ACTIVE" && member.membership_status === "PENDING") {
+      const activate = safeText("button", "button button-primary", t("staffReviewActivate"));
+      activate.type = "button";
+      activate.addEventListener("click", () => {
+        chooseMember(member);
+        document.querySelector("#walk-in").scrollIntoView({ behavior: "smooth" });
+        window.setTimeout(() => $("#payment-form [name='amount']").focus(), 350);
+      });
+      actionGroup.append(activate);
+    }
+    actions.append(actionGroup);
+    row.append(id, name, phone, email, plan, duration, accountStatus, membershipStatus, actions);
     body.append(row);
   }
 }
@@ -196,7 +234,7 @@ async function loadDirectory() {
     renderDirectory(data.members || []);
   } catch (error) {
     const cell = safeText("td", "empty-cell", error.message);
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     const row = document.createElement("tr");
     row.append(cell);
     $("#member-directory-body").replaceChildren(row);

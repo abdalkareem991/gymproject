@@ -21,7 +21,7 @@ try {
     $activeMemberships = (int) $pdo->query(
         'SELECT COUNT(DISTINCT m.member_id) FROM memberships m JOIN users u ON u.id = m.member_id '
         . 'WHERE u.role = \'MEMBER\' AND u.status = \'ACTIVE\' AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
-        . 'AND m.start_date <= UTC_DATE() AND m.end_date >= UTC_DATE()'
+        . 'AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE'
     )->fetchColumn();
     $pendingMembershipRequests = (int) $pdo->query(
         'SELECT COUNT(*) FROM memberships WHERE status = \'PENDING\''
@@ -70,7 +70,7 @@ try {
         $cursor = $cursor->modify('+1 month');
     }
     $revenueQuery = $pdo->prepare(
-        'SELECT DATE_FORMAT(paid_at, \'%Y-%m\') AS month_key, currency, SUM(amount) AS total '
+        'SELECT TO_CHAR(paid_at, \'YYYY-MM\') AS month_key, currency, SUM(amount) AS total '
         . 'FROM payments WHERE status = \'COMPLETED\' AND paid_at >= :start AND paid_at < :end '
         . 'GROUP BY month_key, currency ORDER BY month_key, currency'
     );
@@ -99,7 +99,7 @@ try {
     unset($series);
 
     $growthQuery = $pdo->prepare(
-        'SELECT DATE_FORMAT(created_at, \'%Y-%m\') AS month_key, COUNT(*) AS total '
+        'SELECT TO_CHAR(created_at, \'YYYY-MM\') AS month_key, COUNT(*) AS total '
         . 'FROM users WHERE role = \'MEMBER\' AND status = \'ACTIVE\' '
         . 'AND created_at >= :start AND created_at < :end GROUP BY month_key ORDER BY month_key'
     );
@@ -116,7 +116,7 @@ try {
         'SELECT p.title AS name, COUNT(DISTINCT m.member_id) AS total FROM memberships m '
         . 'JOIN plans p ON p.id = m.plan_id JOIN users u ON u.id = m.member_id '
         . 'WHERE u.role = \'MEMBER\' AND u.status = \'ACTIVE\' '
-        . 'AND m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= UTC_DATE() AND m.end_date >= UTC_DATE() '
+        . 'AND m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE '
         . 'GROUP BY p.id, p.title ORDER BY total DESC, p.title'
     );
 
@@ -142,13 +142,13 @@ try {
 
     $recentPayments = $pdo->query(
         'SELECT p.amount, p.currency, p.method, p.status, p.paid_at, p.paid_at AS created_at, '
-        . 'SUBSTRING_INDEX(u.full_name, \' \', 1) AS first_name, '
-        . 'TRIM(SUBSTRING(u.full_name, CHAR_LENGTH(SUBSTRING_INDEX(u.full_name, \' \', 1)) + 1)) AS last_name, '
+        . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
+        . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, '
         . 'u.email FROM payments p JOIN users u ON u.id = p.member_id ORDER BY p.paid_at DESC LIMIT 8'
     )->fetchAll();
     $recentMembers = $pdo->query(
-        'SELECT SUBSTRING_INDEX(full_name, \' \', 1) AS first_name, '
-        . 'TRIM(SUBSTRING(full_name, CHAR_LENGTH(SUBSTRING_INDEX(full_name, \' \', 1)) + 1)) AS last_name, '
+        'SELECT SPLIT_PART(full_name, \' \', 1) AS first_name, '
+        . 'BTRIM(SUBSTRING(full_name FROM CHAR_LENGTH(SPLIT_PART(full_name, \' \', 1)) + 1)) AS last_name, '
         . 'email, created_at FROM users WHERE role = \'MEMBER\' ORDER BY created_at DESC LIMIT 6'
     )->fetchAll();
 

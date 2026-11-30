@@ -19,10 +19,10 @@ try {
 
     $rosterQuery = db()->prepare(
         'SELECT b.id AS booking_id, b.status AS booking_status, b.booked_at, '
-        . 'u.id AS user_id, u.member_code, u.phone, SUBSTRING_INDEX(u.full_name, \' \', 1) AS first_name, '
-        . 'TRIM(SUBSTRING(u.full_name, CHAR_LENGTH(SUBSTRING_INDEX(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
+        . 'u.id AS user_id, u.member_code, u.phone, SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
+        . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
         . 'CASE WHEN EXISTS (SELECT 1 FROM memberships m WHERE m.member_id = u.id '
-        . 'AND m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= UTC_DATE() AND m.end_date >= UTC_DATE()) '
+        . 'AND m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE) '
         . 'THEN \'ACTIVE\' ELSE \'INACTIVE\' END AS subscription_status '
         . 'FROM class_bookings b JOIN users u ON u.id = b.member_id '
         . 'WHERE b.class_id = :class_id AND b.status <> \'CANCELLED\' ORDER BY u.full_name'

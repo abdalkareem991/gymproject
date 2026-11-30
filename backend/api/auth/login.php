@@ -18,7 +18,7 @@ try {
     );
     $statement->execute(['email' => $email]);
     $user = $statement->fetch();
-    // The provided MariaDB dump seeds its administrator with a temporary plain-text password.
+    // Upgrade any legacy temporary plain-text password to a secure password hash after login.
     // Accept that legacy value once, then immediately replace it with a password_hash value.
     $legacyPassword = $user && !str_starts_with((string) $user['password_hash'], '$')
         && hash_equals((string) $user['password_hash'], $password);
@@ -30,7 +30,7 @@ try {
         $updateHash = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
         $updateHash->execute(['hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $user['id']]);
     }
-    db()->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = :id')->execute(['id' => $user['id']]);
+    db()->prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = :id')->execute(['id' => $user['id']]);
     session_regenerate_id(true);
     $_SESSION['user'] = auth_public_user($user);
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

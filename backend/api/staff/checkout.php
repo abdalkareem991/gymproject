@@ -35,7 +35,7 @@ try {
     }
 
     $update = $pdo->prepare(
-        'UPDATE attendance_logs SET check_out_at = GREATEST(UTC_TIMESTAMP(), check_in_at) '
+        'UPDATE attendance_logs SET check_out_at = GREATEST(CURRENT_TIMESTAMP, check_in_at) '
         . 'WHERE id = :id AND check_out_at IS NULL'
     );
     $update->execute(['id' => $visit['id']]);

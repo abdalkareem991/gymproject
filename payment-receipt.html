@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="receiptPageTitle">Payment receipt | Plus Ultra Gym</title>
+  <link rel="icon" href="shared/assets/plus-ultra.png">
+  <link rel="stylesheet" href="shared/css/variables.css">
+  <link rel="stylesheet" href="modules/member/payment-receipt.css?v=20261130-3">
+  <script src="shared/js/api-client.js" defer></script>
+  <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
+  <script type="module" src="shared/js/core-ui.js?v=20261130-3"></script>
+  <script src="modules/member/payment-receipt.js?v=20261130-3" defer></script>
+</head>
+<body class="receipt-page">
+  <main class="receipt-shell">
+    <div class="receipt-toolbar"><a href="member.html" class="receipt-back" data-i18n="receiptBack">Back to member portal</a><button id="print-receipt" class="receipt-print" type="button" data-i18n="receiptDownload">Download PDF</button></div>
+    <article class="receipt-paper" id="receipt-paper" aria-labelledby="receipt-title">
+      <header class="receipt-brand"><div class="receipt-brand-name"><img src="shared/assets/plus-ultra.png" alt="Plus Ultra Gym logo"><div><strong>PLUS ULTRA <span>GYM</span></strong><small data-i18n="receiptTagline">TRAIN WITH PURPOSE</small></div></div><div id="receipt-paid-stamp" class="paid-stamp" data-i18n="receiptPaid">PAID</div></header>
+      <div class="receipt-heading"><div><p id="receipt-official-label" class="receipt-eyebrow" data-i18n="receiptOfficial">OFFICIAL PAYMENT RECEIPT</p><h1 id="receipt-title" data-i18n="receiptTitle">Payment receipt</h1></div><div class="receipt-number-block"><span data-i18n="receiptNumber">Receipt number</span><strong id="receipt-number">—</strong></div></div>
+      <div id="receipt-error" class="receipt-error" role="alert" hidden></div>
+      <div id="receipt-test-watermark" class="receipt-test-watermark" hidden data-i18n="receiptTestWatermark">TEST • NOT A PAYMENT</div>
+      <section class="receipt-parties"><div><span data-i18n="receiptBilledTo">RECEIVED FROM</span><strong id="receipt-member">—</strong></div><div><span data-i18n="receiptDate">PAYMENT DATE</span><strong id="receipt-date">—</strong></div></section>
+      <table class="receipt-items"><thead><tr><th data-i18n="receiptDescription">DESCRIPTION</th><th data-i18n="receiptAmount">AMOUNT</th></tr></thead><tbody><tr><td><strong id="receipt-plan">—</strong><small id="receipt-type">—</small></td><td id="receipt-line-amount">—</td></tr></tbody></table>
+      <section class="receipt-total"><span data-i18n="receiptTotalPaid">TOTAL PAID</span><strong id="receipt-total">—</strong></section>
+      <section class="receipt-payment-meta"><div><span data-i18n="receiptRequestType">Request type</span><strong id="receipt-request-type">—</strong></div><div><span data-i18n="receiptMethod">Payment method</span><strong id="receipt-method">—</strong></div><div><span data-i18n="receiptCardDetails">Card</span><strong id="receipt-card-details">—</strong></div><div><span data-i18n="receiptTransaction">Transaction reference</span><strong id="receipt-reference">—</strong></div><div><span data-i18n="receiptStatus">Status</span><strong id="receipt-status">—</strong></div></section>
+      <footer class="receipt-footer"><strong data-i18n="receiptThanks">Thank you for choosing Plus Ultra Gym.</strong><span id="receipt-footer-main" data-i18n="receiptFooter">Keep this receipt for your records. This document confirms a completed payment.</span><small>Plus Ultra Gym · PU</small></footer>
+    </article>
+  </main>
+</body>
+</html>

@@ -76,7 +76,7 @@ try {
     }
     $insert = $pdo->prepare(
         'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at, notes) '
-        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :staff_id, UTC_TIMESTAMP(), :notes)'
+        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :staff_id, CURRENT_TIMESTAMP, :notes)'
     );
     $insert->execute([
         'member_id' => $userId,
@@ -87,7 +87,7 @@ try {
         'staff_id' => $staff['id'],
         'notes' => $notes === '' ? null : $notes,
     ]);
-    $paymentId = (int) $pdo->lastInsertId();
+    $paymentId = (int) db_last_insert_id($pdo);
     $pdo->commit();
     json_success([
         'payment_id' => $paymentId,

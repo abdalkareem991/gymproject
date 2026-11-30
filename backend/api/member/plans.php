@@ -10,7 +10,7 @@ member_user();
 try {
     $plans = db()->query(
         'SELECT id, title, description, duration_days, price, currency, includes_info '
-        . 'FROM plans WHERE is_active = 1 ORDER BY duration_days, price'
+        . 'FROM plans WHERE is_active = TRUE ORDER BY duration_days, price'
     )->fetchAll();
     foreach ($plans as &$plan) {
         $plan['id'] = (int) $plan['id'];

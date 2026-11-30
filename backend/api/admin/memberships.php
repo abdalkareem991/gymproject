@@ -80,7 +80,7 @@ if ($methodRequest === 'PATCH') {
             $update->execute(['admin_id' => $admin['id'], 'id' => $membershipId]);
             $payment = $pdo->prepare(
                 'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at) '
-                . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :admin_id, UTC_TIMESTAMP())'
+                . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :admin_id, CURRENT_TIMESTAMP)'
             );
             $payment->execute([
                 'member_id' => $membership['member_id'],
@@ -147,7 +147,7 @@ try {
     }
 
     $planQuery = $pdo->prepare(
-        'SELECT id, duration_days, price, currency FROM plans WHERE id = :id AND is_active = 1 FOR UPDATE'
+        'SELECT id, duration_days, price, currency FROM plans WHERE id = :id AND is_active = TRUE FOR UPDATE'
     );
     $planQuery->execute(['id' => $planId]);
     $plan = $planQuery->fetch();
@@ -182,11 +182,11 @@ try {
         'end_date' => $endsOn->format('Y-m-d'),
         'created_by' => $admin['id'],
     ]);
-    $membershipId = (int) $pdo->lastInsertId();
+    $membershipId = (int) db_last_insert_id($pdo);
 
     $paymentInsert = $pdo->prepare(
         'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at) '
-        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :received_by, UTC_TIMESTAMP())'
+        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :received_by, CURRENT_TIMESTAMP)'
     );
     $paymentInsert->execute([
         'member_id' => $memberId,
@@ -196,7 +196,7 @@ try {
         'method' => $method,
         'received_by' => $admin['id'],
     ]);
-    $paymentId = (int) $pdo->lastInsertId();
+    $paymentId = (int) db_last_insert_id($pdo);
     $pdo->commit();
 
     json_success([

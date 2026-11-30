@@ -30,7 +30,7 @@ try {
     }
 
     $activity = db()->prepare(
-        'SELECT COUNT(CASE WHEN c.starts_at > UTC_TIMESTAMP() AND b.status = \'BOOKED\' THEN 1 END) AS upcoming_bookings, '
+        'SELECT COUNT(CASE WHEN c.starts_at > CURRENT_TIMESTAMP AND b.status = \'BOOKED\' THEN 1 END) AS upcoming_bookings, '
         . 'COUNT(CASE WHEN b.status = \'ATTENDED\' THEN 1 END) AS attended_sessions '
         . 'FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id WHERE b.member_id = :member_id'
     );
@@ -44,12 +44,12 @@ try {
     $payments->execute(['member_id' => $user['id']]);
     $bookings = db()->prepare(
         'SELECT b.id AS booking_id, b.status AS booking_status, c.id AS class_id, c.title, c.starts_at, c.ends_at, '
-        . 'ct.name AS class_type, SUBSTRING_INDEX(t.full_name, \' \', 1) AS trainer_first_name, '
-        . 'TRIM(SUBSTRING(t.full_name, CHAR_LENGTH(SUBSTRING_INDEX(t.full_name, \' \', 1)) + 1)) AS trainer_last_name '
+        . 'ct.name AS class_type, SPLIT_PART(t.full_name, \' \', 1) AS trainer_first_name, '
+        . 'BTRIM(SUBSTRING(t.full_name FROM CHAR_LENGTH(SPLIT_PART(t.full_name, \' \', 1)) + 1)) AS trainer_last_name '
         . 'FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
         . 'JOIN class_types ct ON ct.id = c.class_type_id JOIN users t ON t.id = c.trainer_id '
         . 'WHERE b.member_id = :member_id AND b.status <> \'CANCELLED\' '
-        . 'AND (c.starts_at > UTC_TIMESTAMP() OR b.status IN (\'ATTENDED\', \'CANCELLED\')) ORDER BY c.starts_at DESC LIMIT 30'
+        . 'AND (c.starts_at > CURRENT_TIMESTAMP OR b.status IN (\'ATTENDED\', \'CANCELLED\')) ORDER BY c.starts_at DESC LIMIT 30'
     );
     $bookings->execute(['member_id' => $user['id']]);
 

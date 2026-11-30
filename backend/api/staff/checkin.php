@@ -28,7 +28,7 @@ try {
     }
     $membershipQuery = $pdo->prepare(
         'SELECT id FROM memberships WHERE member_id = :member_id AND status IN (\'ACTIVE\', \'EXPIRING\') '
-        . 'AND start_date <= UTC_DATE() AND end_date >= UTC_DATE() '
+        . 'AND start_date <= CURRENT_DATE AND end_date >= CURRENT_DATE '
         . 'ORDER BY end_date DESC LIMIT 1 FOR UPDATE'
     );
     $membershipQuery->execute(['member_id' => $userId]);
@@ -56,7 +56,7 @@ try {
         'staff_id' => $staff['id'],
         'notes' => $notes === '' ? null : $notes,
     ]);
-    $attendanceId = (int) $pdo->lastInsertId();
+    $attendanceId = (int) db_last_insert_id($pdo);
     $pdo->commit();
     json_success(['attendance_id' => $attendanceId], 'Member checked in successfully.', 201);
 } catch (Throwable $exception) {

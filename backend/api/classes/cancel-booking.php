@@ -22,7 +22,7 @@ try {
     }
 
     $booking = $pdo->prepare(
-        'UPDATE class_bookings SET status = \'CANCELLED\', cancelled_at = UTC_TIMESTAMP() '
+        'UPDATE class_bookings SET status = \'CANCELLED\', cancelled_at = CURRENT_TIMESTAMP '
         . 'WHERE class_id = :class_id AND member_id = :member_id AND status = \'BOOKED\''
     );
     $booking->execute(['class_id' => $classId, 'member_id' => $member['id']]);

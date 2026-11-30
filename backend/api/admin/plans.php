@@ -9,7 +9,7 @@ if ($method === 'GET') {
     try {
         $plans = db()->query(
             'SELECT id, title AS name, description, duration_days, price, currency, monthly_class_limit, term_class_limit '
-            . 'FROM plans WHERE is_active = 1 ORDER BY price, title'
+            . 'FROM plans WHERE is_active = TRUE ORDER BY price, title'
         )->fetchAll();
         foreach ($plans as &$plan) {
             $plan['id'] = (int) $plan['id'];
@@ -35,7 +35,7 @@ $planId = positive_id($input['plan_id'] ?? null);
 if ($method === 'DELETE') {
     if ($planId === null) json_error('Choose a valid membership plan.', 422);
     try {
-        $deactivate = db()->prepare('UPDATE plans SET is_active = 0 WHERE id = :id AND is_active = 1');
+        $deactivate = db()->prepare('UPDATE plans SET is_active = FALSE WHERE id = :id AND is_active = TRUE');
         $deactivate->execute(['id' => $planId]);
         if ($deactivate->rowCount() === 0) json_error('Active membership plan not found.', 404);
         json_success(['plan_id' => $planId], 'Membership plan archived.');
@@ -87,11 +87,11 @@ try {
         $update = db()->prepare(
             'UPDATE plans SET title = :name, description = :description, duration_days = :duration_days, '
             . 'price = :price, currency = :currency, monthly_class_limit = :monthly_class_limit, '
-            . 'term_class_limit = :term_class_limit WHERE id = :id AND is_active = 1'
+            . 'term_class_limit = :term_class_limit WHERE id = :id AND is_active = TRUE'
         );
         $update->execute([...$values, 'id' => $planId]);
         if ($update->rowCount() === 0) {
-            $exists = db()->prepare('SELECT id FROM plans WHERE id = :id AND is_active = 1');
+            $exists = db()->prepare('SELECT id FROM plans WHERE id = :id AND is_active = TRUE');
             $exists->execute(['id' => $planId]);
             if (!$exists->fetch()) json_error('Active membership plan not found.', 404);
         }
@@ -102,10 +102,10 @@ try {
             . 'VALUES (:name, :description, :duration_days, :price, :currency, :monthly_class_limit, :term_class_limit)'
         );
         $insert->execute($values);
-        json_success(['plan_id' => (int) db()->lastInsertId()], 'Membership plan created.', 201);
+        json_success(['plan_id' => (int) db_last_insert_id(db())], 'Membership plan created.', 201);
     }
 } catch (PDOException $exception) {
-    if ($exception->getCode() === '23000') {
+    if (in_array($exception->getCode(), ['23000', '23505'], true)) {
         json_error('A plan with this name already exists.', 409);
     }
     error_log('Plan creation failed: ' . $exception->getMessage());
