@@ -180,7 +180,7 @@ function renderDirectory(members) {
     const accountSelect = document.createElement("select");
     accountSelect.className = "row-select";
     accountSelect.setAttribute("aria-label", `${t("staffChangeAccountStatus")} · ${personName(member)}`);
-    for (const statusValue of ["ACTIVE", "INACTIVE", "SUSPENDED", "DISABLED"]) {
+    for (const statusValue of ["ACTIVE", "DISABLED"]) {
       accountSelect.add(new Option(statusLabel(statusValue), statusValue));
     }
     accountSelect.value = member.account_status;
@@ -243,8 +243,10 @@ async function loadDirectory() {
 
 function formatTime(value) {
   if (!value) return "-";
+  const date = window.parseApiDate?.(value);
+  if (!date) return "-";
   return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
-    .format(new Date(`${value.replace(" ", "T")}Z`));
+    .format(date);
 }
 
 function renderActivity(data) {
@@ -458,6 +460,7 @@ $("#logout").addEventListener("click", async () => {
     $("#staff-name").textContent = name;
     $("#staff-pill-name").textContent = name;
     $(".staff-avatar").textContent = name.charAt(0).toUpperCase() || "S";
+    window.updateProfileTrigger?.(session.user);
     await Promise.all([refreshOverview(), loadPlans(), loadDirectory(), loadPaymentOptions()]);
   } catch (error) {
     announce(error.message);

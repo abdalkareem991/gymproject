@@ -33,7 +33,8 @@ final class Database
 
             self::$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             self::$connection->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-            self::$connection->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+            // Supabase transaction-pooler connections require client-side prepare emulation.
+            self::$connection->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
             self::$connection->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, false);
             self::$connection->exec("SET TIME ZONE 'UTC'");
         } catch (PDOException $exception) {
@@ -161,8 +162,21 @@ function db(): PDO
     return Database::connection();
 }
 
-/** Return the id produced by the most recent PostgreSQL insert. */
-function db_last_insert_id(PDO $pdo): string|false
+/** Return the latest generated id from the named table's identity sequence. */
+function db_last_insert_id(PDO $pdo, string $table): string|false
 {
-    return $pdo->query('SELECT LASTVAL()')->fetchColumn();
+    $allowedTables = [
+        'users', 'plans', 'memberships', 'attendance_logs', 'payments',
+        'rooms', 'class_types', 'fitness_classes', 'class_bookings',
+    ];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException('Unsupported table for generated id lookup.');
+    }
+
+    $query = $pdo->prepare(
+        "SELECT currval(pg_get_serial_sequence(:table_name, 'id')::regclass)"
+    );
+    $query->execute(['table_name' => 'public.' . $table]);
+    $value = $query->fetchColumn();
+    return $value === false ? false : (string) $value;
 }

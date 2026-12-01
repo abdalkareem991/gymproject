@@ -9,9 +9,9 @@ $methodRequest = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($methodRequest === 'GET') {
     try {
         $requests = db()->query(
-            'SELECT m.id, m.member_id, m.plan_id, m.start_date, m.end_date, m.created_at, '
-            . 'u.full_name, u.email, u.phone, p.title AS plan_name, p.price, p.currency '
-            . 'FROM memberships m JOIN users u ON u.id = m.member_id JOIN plans p ON p.id = m.plan_id '
+            'SELECT m.id, m.user_id AS member_id, m.plan_id, m.start_date, m.end_date, m.created_at, '
+            . 'u.full_name, u.email, u.phone, p.name AS plan_name, p.price, p.currency '
+            . 'FROM memberships m JOIN users u ON u.id = m.user_id JOIN plans p ON p.id = m.plan_id '
             . 'WHERE m.status = \'PENDING\' ORDER BY m.created_at ASC LIMIT 500'
         )->fetchAll();
         foreach ($requests as &$request) {
@@ -37,7 +37,7 @@ if ($methodRequest === 'PATCH') {
     if ($membershipId === null || !in_array($decision, ['APPROVED', 'REJECTED'], true)) {
         json_error('Choose a valid membership request and decision.', 422);
     }
-    if ($decision === 'APPROVED' && (!is_valid_nonnegative_amount($amount) || !is_string($method))) {
+    if ($decision === 'APPROVED' && (!is_valid_payment_amount($amount) || !is_string($method))) {
         json_error('Enter a valid payment amount and method to activate the membership.', 422);
     }
     if ($decision === 'APPROVED') {
@@ -54,8 +54,8 @@ if ($methodRequest === 'PATCH') {
         $pdo = db();
         $pdo->beginTransaction();
         $query = $pdo->prepare(
-            'SELECT m.id, m.member_id, m.plan_id, m.start_date, m.end_date, u.status AS user_status, u.role AS user_role, '
-            . 'p.currency FROM memberships m JOIN users u ON u.id = m.member_id JOIN plans p ON p.id = m.plan_id '
+            'SELECT m.id, m.user_id AS member_id, m.plan_id, m.start_date, m.end_date, u.status AS user_status, u.role AS user_role, '
+            . 'p.currency FROM memberships m JOIN users u ON u.id = m.user_id JOIN plans p ON p.id = m.plan_id '
             . 'WHERE m.id = :id AND m.status = \'PENDING\' FOR UPDATE'
         );
         $query->execute(['id' => $membershipId]);
@@ -76,19 +76,18 @@ if ($methodRequest === 'PATCH') {
                 $pdo->rollBack();
                 json_error('Activate the user account before approving this membership.', 409);
             }
-            $update = $pdo->prepare('UPDATE memberships SET status = \'ACTIVE\', created_by = :admin_id WHERE id = :id');
-            $update->execute(['admin_id' => $admin['id'], 'id' => $membershipId]);
+            $update = $pdo->prepare('UPDATE memberships SET status = \'ACTIVE\', payment_status = \'PAID\' WHERE id = :id');
+            $update->execute(['id' => $membershipId]);
             $payment = $pdo->prepare(
-                'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at) '
-                . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :admin_id, CURRENT_TIMESTAMP)'
+                'INSERT INTO payments (user_id, membership_id, amount, currency, payment_method, payment_type, payment_status, paid_at) '
+                . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'PAID\', CURRENT_TIMESTAMP)'
             );
             $payment->execute([
                 'member_id' => $membership['member_id'],
                 'membership_id' => $membershipId,
                 'amount' => number_format((float) $amount, 2, '.', ''),
                 'currency' => $membership['currency'],
-                'method' => $method,
-                'admin_id' => $admin['id'],
+                'method' => payment_database_method($method),
             ]);
         }
         $pdo->commit();
@@ -119,8 +118,8 @@ if ($memberId === null || $planId === null || !$startsOn) {
 if ($startsOn < new DateTimeImmutable('today', new DateTimeZone('UTC'))) {
     json_error('Memberships cannot start in the past.', 422);
 }
-if (!is_valid_nonnegative_amount($amount)) {
-    json_error('Enter a valid payment amount with up to two decimal places.', 422);
+if (!is_valid_payment_amount($amount)) {
+    json_error('Enter a payment amount greater than zero with up to two decimal places.', 422);
 }
 if (!is_string($method)) {
     json_error('Choose an enabled manual payment method.', 422);
@@ -141,16 +140,19 @@ try {
         'SELECT id FROM users WHERE id = :id AND role = \'MEMBER\' AND status = \'ACTIVE\' FOR UPDATE'
     );
     $memberQuery->execute(['id' => $memberId]);
-    if (!$memberQuery->fetch()) {
+    $member = $memberQuery->fetch();
+    $memberQuery->closeCursor();
+    if (!$member) {
         $pdo->rollBack();
         json_error('This active member account could not be found.', 404);
     }
 
     $planQuery = $pdo->prepare(
-        'SELECT id, duration_days, price, currency FROM plans WHERE id = :id AND is_active = TRUE FOR UPDATE'
+        'SELECT id, duration_days, price, currency FROM plans WHERE id = :id AND is_active = TRUE'
     );
     $planQuery->execute(['id' => $planId]);
     $plan = $planQuery->fetch();
+    $planQuery->closeCursor();
     if (!$plan) {
         $pdo->rollBack();
         json_error('Choose an active membership plan.', 404);
@@ -158,45 +160,45 @@ try {
 
     $endsOn = $startsOn->modify('+' . ((int) $plan['duration_days'] - 1) . ' days');
     $existingQuery = $pdo->prepare(
-        'SELECT id FROM memberships WHERE member_id = :member_id AND status IN (\'PENDING\', \'ACTIVE\', \'EXPIRING\') '
-        . 'AND start_date <= :end_date AND end_date >= :start_date LIMIT 1 FOR UPDATE'
+        'SELECT EXISTS (SELECT 1 FROM memberships WHERE user_id = :member_id '
+        . 'AND status IN (\'PENDING\', \'ACTIVE\', \'EXPIRING\') '
+        . 'AND start_date <= :end_date AND end_date >= :start_date)'
     );
     $existingQuery->execute([
         'member_id' => $memberId,
         'start_date' => $startsOn->format('Y-m-d'),
         'end_date' => $endsOn->format('Y-m-d'),
     ]);
-    if ($existingQuery->fetch()) {
+    $hasOverlap = filter_var($existingQuery->fetchColumn(), FILTER_VALIDATE_BOOLEAN);
+    $existingQuery->closeCursor();
+    if ($hasOverlap) {
         $pdo->rollBack();
         json_error('This member already has a membership covering the selected start date.', 409);
     }
-
     $membershipInsert = $pdo->prepare(
-        'INSERT INTO memberships (member_id, plan_id, start_date, end_date, status, created_by) '
-        . 'VALUES (:member_id, :plan_id, :start_date, :end_date, \'ACTIVE\', :created_by)'
+        'INSERT INTO memberships (user_id, plan_id, start_date, end_date, status, payment_status) '
+        . 'VALUES (:member_id, :plan_id, :start_date, :end_date, \'ACTIVE\', \'PAID\')'
     );
     $membershipInsert->execute([
         'member_id' => $memberId,
         'plan_id' => $planId,
         'start_date' => $startsOn->format('Y-m-d'),
         'end_date' => $endsOn->format('Y-m-d'),
-        'created_by' => $admin['id'],
     ]);
-    $membershipId = (int) db_last_insert_id($pdo);
+    $membershipId = (int) db_last_insert_id($pdo, 'memberships');
 
     $paymentInsert = $pdo->prepare(
-        'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at) '
-        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :received_by, CURRENT_TIMESTAMP)'
+        'INSERT INTO payments (user_id, membership_id, amount, currency, payment_method, payment_type, payment_status, paid_at) '
+        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'PAID\', CURRENT_TIMESTAMP)'
     );
     $paymentInsert->execute([
         'member_id' => $memberId,
         'membership_id' => $membershipId,
         'amount' => number_format((float) $amount, 2, '.', ''),
         'currency' => $plan['currency'],
-        'method' => $method,
-        'received_by' => $admin['id'],
+        'method' => payment_database_method($method),
     ]);
-    $paymentId = (int) db_last_insert_id($pdo);
+    $paymentId = (int) db_last_insert_id($pdo, 'payments');
     $pdo->commit();
 
     json_success([

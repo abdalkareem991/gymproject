@@ -56,13 +56,16 @@ function auth_json_input(): array
 }
 
 /** Require the synchronizer token issued by session.php for state changes. */
-function auth_require_csrf(): void
+function auth_require_csrf(bool $closeAfterCheck = false): void
 {
     auth_start_session();
     $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     $expected = $_SESSION['csrf_token'] ?? '';
     if (!auth_csrf_matches($expected, $provided)) {
         json_error('Your session token has expired. Refresh the page and try again.', 403);
+    }
+    if ($closeAfterCheck) {
+        session_write_close();
     }
 }
 
@@ -77,6 +80,8 @@ function auth_public_user(array $user): array
         'last_name' => $parts[1] ?? '',
         'full_name' => $fullName,
         'email' => $user['email'],
+        'phone' => $user['phone'] ?? null,
+        'photo_url' => $user['photo_url'] ?? null,
         'role' => $user['role'],
     ];
 }
@@ -101,13 +106,14 @@ function auth_require_roles(array $allowedRoles, string $message): array
 {
     auth_start_session();
     $sessionUser = $_SESSION['user'] ?? null;
+    session_write_close();
     if (!is_array($sessionUser) || !isset($sessionUser['id'])) {
         json_error('Please sign in to continue.', 401);
     }
 
     try {
         $query = db()->prepare(
-            'SELECT id, full_name, email, role, status FROM users WHERE id = :id LIMIT 1'
+            'SELECT id, full_name, email, phone, photo_url, role, status FROM users WHERE id = :id LIMIT 1'
         );
         $query->execute(['id' => $sessionUser['id']]);
         $user = $query->fetch();
@@ -117,6 +123,7 @@ function auth_require_roles(array $allowedRoles, string $message): array
     }
 
     if (!$user || $user['status'] !== 'ACTIVE') {
+        auth_start_session();
         $_SESSION = [];
         session_destroy();
         json_error('Your account is no longer active. Sign in again.', 401);
@@ -125,8 +132,7 @@ function auth_require_roles(array $allowedRoles, string $message): array
         json_error($message, 403);
     }
 
-    $_SESSION['user'] = auth_public_user($user);
-    return $_SESSION['user'];
+    return auth_public_user($user);
 }
 
 /** Enforce the expected method for an endpoint. */

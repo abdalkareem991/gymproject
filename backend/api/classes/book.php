@@ -22,7 +22,7 @@ try {
     }
 
     $classQuery = $pdo->prepare(
-        'SELECT id, capacity, status, starts_at, ends_at FROM fitness_classes WHERE id = :id FOR UPDATE'
+        'SELECT id, capacity, status, start_time AS starts_at, end_time AS ends_at FROM fitness_classes WHERE id = :id FOR UPDATE'
     );
     $classQuery->execute(['id' => $classId]);
     $class = $classQuery->fetch();
@@ -44,8 +44,8 @@ try {
 
     $scheduleConflict = $pdo->prepare(
         'SELECT c.id FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
-        . 'WHERE b.member_id = :member_id AND b.status = \'BOOKED\' AND c.status = \'SCHEDULED\' '
-        . 'AND c.id <> :class_id AND c.starts_at < :requested_end AND c.ends_at > :requested_start LIMIT 1'
+        . 'WHERE b.user_id = :member_id AND b.status = \'CONFIRMED\' AND c.status = \'SCHEDULED\' '
+        . 'AND c.id <> :class_id AND c.start_time < :requested_end AND c.end_time > :requested_start LIMIT 1'
     );
     $scheduleConflict->execute([
         'member_id' => $member['id'],
@@ -59,7 +59,7 @@ try {
     }
 
     $bookingQuery = $pdo->prepare(
-        'SELECT id, status FROM class_bookings WHERE class_id = :class_id AND member_id = :member_id LIMIT 1 FOR UPDATE'
+        'SELECT id, status FROM class_bookings WHERE class_id = :class_id AND user_id = :member_id LIMIT 1 FOR UPDATE'
     );
     $bookingQuery->execute(['class_id' => $classId, 'member_id' => $member['id']]);
     $booking = $bookingQuery->fetch();
@@ -78,8 +78,8 @@ try {
         $windowEnd = $nextMonth < $membershipEndExclusive ? $nextMonth : $membershipEndExclusive;
         $monthlyUsage = $pdo->prepare(
             'SELECT COUNT(*) FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
-            . 'WHERE b.member_id = :member_id AND b.status = \'BOOKED\' '
-            . 'AND c.starts_at >= :window_start AND c.starts_at < :window_end'
+            . 'WHERE b.user_id = :member_id AND b.status = \'CONFIRMED\' '
+            . 'AND c.start_time >= :window_start AND c.start_time < :window_end'
         );
         $monthlyUsage->execute([
             'member_id' => $member['id'],
@@ -95,8 +95,8 @@ try {
     if ($membership['term_class_limit'] !== null) {
         $termUsage = $pdo->prepare(
             'SELECT COUNT(*) FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
-            . 'WHERE b.member_id = :member_id AND b.status = \'BOOKED\' '
-            . 'AND c.starts_at >= :membership_start AND c.starts_at < :membership_end'
+            . 'WHERE b.user_id = :member_id AND b.status = \'CONFIRMED\' '
+            . 'AND c.start_time >= :membership_start AND c.start_time < :membership_end'
         );
         $termUsage->execute([
             'member_id' => $member['id'],
@@ -118,12 +118,15 @@ try {
         json_error('This class is full.', 409);
     }
 
-    $save = $pdo->prepare(
-        'INSERT INTO class_bookings (class_id, member_id, status, booked_at, cancelled_at) '
-        . 'VALUES (:class_id, :member_id, \'BOOKED\', CURRENT_TIMESTAMP, NULL) '
-        . 'ON CONFLICT (class_id, member_id) DO UPDATE SET status = \'BOOKED\', booked_at = CURRENT_TIMESTAMP, cancelled_at = NULL'
-    );
-    $save->execute(['class_id' => $classId, 'member_id' => $member['id']]);
+    if ($booking) {
+        $save = $pdo->prepare('UPDATE class_bookings SET status = \'CONFIRMED\', booked_at = CURRENT_TIMESTAMP WHERE id = :id');
+        $save->execute(['id' => $booking['id']]);
+    } else {
+        $save = $pdo->prepare(
+            'INSERT INTO class_bookings (class_id, user_id, status) VALUES (:class_id, :user_id, \'CONFIRMED\')'
+        );
+        $save->execute(['class_id' => $classId, 'user_id' => $member['id']]);
+    }
     $pdo->commit();
     json_success(['class_id' => $classId, 'status' => 'BOOKED'], 'Your class booking is confirmed.', 201);
 } catch (Throwable $exception) {

@@ -5,11 +5,11 @@
   <title data-i18n="receiptPageTitle">Payment receipt | Plus Ultra Gym</title>
   <link rel="icon" href="shared/assets/plus-ultra.png">
   <link rel="stylesheet" href="shared/css/variables.css">
-  <link rel="stylesheet" href="modules/member/payment-receipt.css?v=20261130-3">
-  <script src="shared/js/api-client.js" defer></script>
+  <link rel="stylesheet" href="modules/member/payment-receipt.css?v=20261201-1">
+  <script src="shared/js/api-client.js?v=20261130-1" defer></script>
   <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
-  <script type="module" src="shared/js/core-ui.js?v=20261130-3"></script>
-  <script src="modules/member/payment-receipt.js?v=20261130-3" defer></script>
+  <script type="module" src="shared/js/core-ui.js?v=20261201-1"></script>
+  <script src="modules/member/payment-receipt.js?v=20261201-1" defer></script>
 </head>
 <body class="receipt-page">
   <main class="receipt-shell">
@@ -18,7 +18,7 @@
       <header class="receipt-brand"><div class="receipt-brand-name"><img src="shared/assets/plus-ultra.png" alt="Plus Ultra Gym logo"><div><strong>PLUS ULTRA <span>GYM</span></strong><small data-i18n="receiptTagline">TRAIN WITH PURPOSE</small></div></div><div id="receipt-paid-stamp" class="paid-stamp" data-i18n="receiptPaid">PAID</div></header>
       <div class="receipt-heading"><div><p id="receipt-official-label" class="receipt-eyebrow" data-i18n="receiptOfficial">OFFICIAL PAYMENT RECEIPT</p><h1 id="receipt-title" data-i18n="receiptTitle">Payment receipt</h1></div><div class="receipt-number-block"><span data-i18n="receiptNumber">Receipt number</span><strong id="receipt-number">—</strong></div></div>
       <div id="receipt-error" class="receipt-error" role="alert" hidden></div>
-      <div id="receipt-test-watermark" class="receipt-test-watermark" hidden data-i18n="receiptTestWatermark">TEST • NOT A PAYMENT</div>
+      <div id="receipt-simulation-note" class="receipt-simulation-note" role="note" hidden></div>
       <section class="receipt-parties"><div><span data-i18n="receiptBilledTo">RECEIVED FROM</span><strong id="receipt-member">—</strong></div><div><span data-i18n="receiptDate">PAYMENT DATE</span><strong id="receipt-date">—</strong></div></section>
       <table class="receipt-items"><thead><tr><th data-i18n="receiptDescription">DESCRIPTION</th><th data-i18n="receiptAmount">AMOUNT</th></tr></thead><tbody><tr><td><strong id="receipt-plan">—</strong><small id="receipt-type">—</small></td><td id="receipt-line-amount">—</td></tr></tbody></table>
       <section class="receipt-total"><span data-i18n="receiptTotalPaid">TOTAL PAID</span><strong id="receipt-total">—</strong></section>

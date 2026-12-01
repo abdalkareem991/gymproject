@@ -19,7 +19,7 @@ try {
         'SELECT COUNT(*) FROM users WHERE role = \'MEMBER\' AND status = \'ACTIVE\''
     )->fetchColumn();
     $activeMemberships = (int) $pdo->query(
-        'SELECT COUNT(DISTINCT m.member_id) FROM memberships m JOIN users u ON u.id = m.member_id '
+        'SELECT COUNT(DISTINCT m.user_id) FROM memberships m JOIN users u ON u.id = m.user_id '
         . 'WHERE u.role = \'MEMBER\' AND u.status = \'ACTIVE\' AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
         . 'AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE'
     )->fetchColumn();
@@ -28,18 +28,18 @@ try {
     )->fetchColumn();
     $activeClassesTodayQuery = $pdo->prepare(
         'SELECT COUNT(*) FROM fitness_classes WHERE status = \'SCHEDULED\' '
-        . 'AND starts_at >= :start AND starts_at < :end'
+        . 'AND start_time >= :start AND start_time < :end'
     );
     $activeClassesTodayQuery->execute([
         'start' => $today->format('Y-m-d H:i:s'),
         'end' => $tomorrow->format('Y-m-d H:i:s'),
     ]);
     $totalRevenueJod = (float) $pdo->query(
-        'SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = \'COMPLETED\' AND currency = \'JOD\''
+        'SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payment_status = \'PAID\' AND currency = \'JOD\''
     )->fetchColumn();
     $classesQuery = $pdo->prepare(
         'SELECT COUNT(*) FROM fitness_classes WHERE status = \'SCHEDULED\' '
-        . 'AND starts_at >= :week_start AND starts_at < :week_end'
+        . 'AND start_time >= :week_start AND start_time < :week_end'
     );
     $classesQuery->execute([
         'week_start' => $weekStart->format('Y-m-d H:i:s'),
@@ -48,7 +48,7 @@ try {
 
     $paymentsTodayQuery = $pdo->prepare(
         'SELECT currency, SUM(amount) AS total FROM payments '
-        . 'WHERE status = \'COMPLETED\' AND paid_at >= :start AND paid_at < :end '
+        . 'WHERE payment_status = \'PAID\' AND paid_at >= :start AND paid_at < :end '
         . 'GROUP BY currency ORDER BY currency'
     );
     $paymentsTodayQuery->execute([
@@ -71,7 +71,7 @@ try {
     }
     $revenueQuery = $pdo->prepare(
         'SELECT TO_CHAR(paid_at, \'YYYY-MM\') AS month_key, currency, SUM(amount) AS total '
-        . 'FROM payments WHERE status = \'COMPLETED\' AND paid_at >= :start AND paid_at < :end '
+        . 'FROM payments WHERE payment_status = \'PAID\' AND paid_at >= :start AND paid_at < :end '
         . 'GROUP BY month_key, currency ORDER BY month_key, currency'
     );
     $revenueQuery->execute([
@@ -113,11 +113,11 @@ try {
     }
 
     $planQuery = $pdo->query(
-        'SELECT p.title AS name, COUNT(DISTINCT m.member_id) AS total FROM memberships m '
-        . 'JOIN plans p ON p.id = m.plan_id JOIN users u ON u.id = m.member_id '
+        'SELECT p.name AS name, COUNT(DISTINCT m.user_id) AS total FROM memberships m '
+        . 'JOIN plans p ON p.id = m.plan_id JOIN users u ON u.id = m.user_id '
         . 'WHERE u.role = \'MEMBER\' AND u.status = \'ACTIVE\' '
         . 'AND m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE '
-        . 'GROUP BY p.id, p.title ORDER BY total DESC, p.title'
+        . 'GROUP BY p.id, p.name ORDER BY total DESC, p.name'
     );
 
     $attendanceQuery = $pdo->prepare(
@@ -141,10 +141,11 @@ try {
     }
 
     $recentPayments = $pdo->query(
-        'SELECT p.amount, p.currency, p.method, p.status, p.paid_at, p.paid_at AS created_at, '
+        "SELECT p.amount, p.currency, CASE p.payment_method WHEN 'TRANSFER' THEN 'BANK_TRANSFER' ELSE p.payment_method END AS method, "
+        . "CASE p.payment_status WHEN 'PAID' THEN 'COMPLETED' ELSE p.payment_status END AS status, p.paid_at, p.paid_at AS created_at, "
         . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
         . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, '
-        . 'u.email FROM payments p JOIN users u ON u.id = p.member_id ORDER BY p.paid_at DESC LIMIT 8'
+        . 'u.email FROM payments p JOIN users u ON u.id = p.user_id ORDER BY p.paid_at DESC LIMIT 8'
     )->fetchAll();
     $recentMembers = $pdo->query(
         'SELECT SPLIT_PART(full_name, \' \', 1) AS first_name, '

@@ -32,27 +32,27 @@ try {
         $sql = 'SELECT p.id, p.paid_at AS payment_date, '
             . 'SPLIT_PART(u.full_name, \' \', 1) AS first_name, '
             . 'BTRIM(SUBSTRING(u.full_name FROM CHAR_LENGTH(SPLIT_PART(u.full_name, \' \', 1)) + 1)) AS last_name, u.email, '
-            . 'p.amount, p.currency, p.method, p.status, p.transaction_reference, p.notes '
-            . 'FROM payments p JOIN users u ON u.id = p.member_id '
+            . 'p.amount, p.currency, p.payment_method, p.payment_status, p.transaction_ref, p.notes '
+            . 'FROM payments p JOIN users u ON u.id = p.user_id '
             . 'WHERE p.paid_at >= :start AND p.paid_at < :end ORDER BY p.paid_at, p.id';
         $header = [
             'Payment ID', 'Payment Date UTC', 'Member First Name', 'Member Last Name',
             'Email', 'Amount', 'Currency', 'Method', 'Status', 'Reference', 'Notes',
         ];
     } else {
-        $sql = 'SELECT a.id, a.check_in_at, a.check_out_at, a.entry_method, a.notes, '
+        $sql = 'SELECT a.id, a.check_in_at, a.check_out_at, a.entry_method, '
             . 'SPLIT_PART(member.full_name, \' \', 1) AS member_first_name, '
             . 'BTRIM(SUBSTRING(member.full_name FROM CHAR_LENGTH(SPLIT_PART(member.full_name, \' \', 1)) + 1)) AS member_last_name, '
             . 'member.email AS member_email, '
             . 'SPLIT_PART(staff.full_name, \' \', 1) AS staff_first_name, '
             . 'BTRIM(SUBSTRING(staff.full_name FROM CHAR_LENGTH(SPLIT_PART(staff.full_name, \' \', 1)) + 1)) AS staff_last_name '
-            . 'FROM attendance_logs a JOIN users member ON member.id = a.member_id '
-            . 'LEFT JOIN users staff ON staff.id = a.checked_in_by '
+            . 'FROM attendance_logs a JOIN users member ON member.id = a.user_id '
+            . 'LEFT JOIN users staff ON staff.id = a.recorded_by '
             . 'WHERE a.check_in_at >= :start AND a.check_in_at < :end ORDER BY a.check_in_at, a.id';
         $header = [
             'Attendance ID', 'Check-in UTC', 'Check-out UTC', 'Member First Name',
             'Member Last Name', 'Member Email', 'Entry Method', 'Staff First Name',
-            'Staff Last Name', 'Notes',
+            'Staff Last Name',
         ];
     }
 

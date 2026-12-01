@@ -13,10 +13,10 @@ function staff_member_rows(PDO $pdo, string $where, array $params, int $limit = 
         . 'CASE WHEN m.id IS NULL THEN NULL WHEN m.status = \'PENDING\' THEN \'PENDING\' '
         . 'WHEN m.status IN (\'ACTIVE\', \'EXPIRING\') AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE '
         . 'THEN \'ACTIVE\' ELSE \'INACTIVE\' END AS membership_status, '
-        . 'm.start_date AS starts_on, m.end_date AS ends_on, p.title AS plan_name, p.duration_days, p.price, p.currency, '
-        . 'COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.membership_id = m.id AND pay.status = \'COMPLETED\'), 0) AS paid_total, '
-        . 'EXISTS(SELECT 1 FROM attendance_logs a WHERE a.member_id = u.id AND a.check_out_at IS NULL) AS is_checked_in '
-        . 'FROM users u LEFT JOIN memberships m ON m.id = (SELECT m2.id FROM memberships m2 WHERE m2.member_id = u.id '
+        . 'm.start_date AS starts_on, m.end_date AS ends_on, p.name AS plan_name, p.duration_days, p.price, p.currency, '
+        . 'COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.membership_id = m.id AND pay.payment_status = \'PAID\'), 0) AS paid_total, '
+        . 'EXISTS(SELECT 1 FROM attendance_logs a WHERE a.user_id = u.id AND a.check_out_at IS NULL) AS is_checked_in '
+        . 'FROM users u LEFT JOIN memberships m ON m.id = (SELECT m2.id FROM memberships m2 WHERE m2.user_id = u.id '
         . 'AND m2.status IN (\'ACTIVE\', \'PENDING\', \'EXPIRING\') '
         . 'ORDER BY (m2.status = \'PENDING\') DESC, (m2.status IN (\'ACTIVE\', \'EXPIRING\')) DESC, m2.end_date DESC LIMIT 1) '
         . 'LEFT JOIN plans p ON p.id = m.plan_id WHERE u.role = \'MEMBER\' AND ' . $where
@@ -42,7 +42,7 @@ if ($method === 'GET') {
     try {
         $pdo = db();
         if (isset($_GET['plans'])) {
-            $plans = $pdo->query('SELECT id, title, duration_days, price, currency FROM plans WHERE is_active = TRUE ORDER BY duration_days, title')->fetchAll();
+            $plans = $pdo->query('SELECT id, name AS title, duration_days, price, currency FROM plans WHERE is_active = TRUE ORDER BY duration_days, name')->fetchAll();
             foreach ($plans as &$plan) $plan['id'] = (int) $plan['id'];
             unset($plan);
             json_success(['plans' => $plans]);
@@ -68,7 +68,7 @@ if ($method === 'PATCH') {
     $input = auth_json_input();
     $memberId = positive_id($input['member_id'] ?? null);
     $status = strtoupper((string) ($input['status'] ?? ''));
-    if ($memberId === null || !in_array($status, ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DISABLED'], true)) {
+    if ($memberId === null || !in_array($status, ['ACTIVE', 'DISABLED'], true)) {
         json_error('Choose a valid member account and status.', 422);
     }
 
@@ -83,7 +83,7 @@ if ($method === 'PATCH') {
             json_error('Member account not found.', 404);
         }
         if ($status !== 'ACTIVE') {
-            $openVisit = $pdo->prepare('SELECT id FROM attendance_logs WHERE member_id = :id AND check_out_at IS NULL LIMIT 1');
+            $openVisit = $pdo->prepare('SELECT id FROM attendance_logs WHERE user_id = :id AND check_out_at IS NULL LIMIT 1');
             $openVisit->execute(['id' => $memberId]);
             if ($openVisit->fetch()) {
                 $pdo->rollBack();
@@ -130,12 +130,12 @@ try {
     $pdo->beginTransaction();
     $insertUser = $pdo->prepare('INSERT INTO users (full_name, email, phone, password_hash, role, status) VALUES (:name, :email, :phone, :password, \'MEMBER\', \'ACTIVE\')');
     $insertUser->execute(['name' => $name, 'email' => $email, 'phone' => $phone === '' ? null : $phone, 'password' => password_hash($password, PASSWORD_DEFAULT)]);
-    $userId = (int) db_last_insert_id($pdo);
+    $userId = (int) db_last_insert_id($pdo, 'users');
     $start = new DateTimeImmutable('today', new DateTimeZone('UTC'));
     $end = $start->modify('+' . ((int) $plan['duration_days'] - 1) . ' days');
-    $insertMembership = $pdo->prepare('INSERT INTO memberships (member_id, plan_id, start_date, end_date, status, created_by) VALUES (:member_id, :plan_id, :start_date, :end_date, \'PENDING\', :staff_id)');
-    $insertMembership->execute(['member_id' => $userId, 'plan_id' => $planId, 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d'), 'staff_id' => $staff['id']]);
-    $membershipId = (int) db_last_insert_id($pdo);
+    $insertMembership = $pdo->prepare('INSERT INTO memberships (user_id, plan_id, start_date, end_date, status, payment_status) VALUES (:member_id, :plan_id, :start_date, :end_date, \'PENDING\', \'UNPAID\')');
+    $insertMembership->execute(['member_id' => $userId, 'plan_id' => $planId, 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d')]);
+    $membershipId = (int) db_last_insert_id($pdo, 'memberships');
     $pdo->commit();
     json_success(['user_id' => $userId, 'membership_id' => $membershipId], 'Member registered. Complete payment to activate the membership.', 201);
 } catch (Throwable $exception) {

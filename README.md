@@ -59,4 +59,4 @@ Chart.js 4.5.1 is loaded from its UMD CDN distribution on the administrator dash
 
 ## Verification
 
-With Apache and a configured database running, run `php tests/run.php` for unit checks, `php tests/integration-auth.php` for the authentication flow, `php tests/integration-operations.php` for plan, membership, payment, team, booking, and reception flows, and `php tests/ui-smoke.php` for page and local asset HTTP checks. Integration suites use temporary records and clean up their fixtures.
+With Apache and a configured database running, run `php tests/run.php` for unit checks, `php tests/integration-auth.php` for the authentication flow, and `php tests/integration-operations.php` for plan, membership, payment, team, booking, and reception flows. Integration suites use temporary records and clean up their fixtures.

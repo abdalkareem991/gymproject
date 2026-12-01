@@ -14,8 +14,10 @@
     <link rel="stylesheet" href="shared/css/skeleton.css">
     <link rel="stylesheet" href="shared/css/navigation-loader.css?v=20261119-2">
     <link rel="stylesheet" href="modules/trainer/trainer.css?v=20261118-1">
-    <script src="shared/js/api-client.js" defer></script>
-    <script src="modules/trainer/trainer.js?v=20261118-1" defer></script>
+    <script src="shared/js/api-client.js?v=20261130-1" defer></script>
+    <link rel="stylesheet" href="shared/css/profile.css?v=20261201-1">
+    <script src="shared/js/profile.js?v=20261201-1" defer></script>
+    <script src="modules/trainer/trainer.js?v=20261130-1" defer></script>
     <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
     <script type="module" src="shared/js/core-ui.js?v=20261119-1"></script>
   </head>
@@ -43,7 +45,7 @@
           <div class="topbar-controls">
             <button class="icon-button" type="button" data-theme-toggle aria-label="Switch theme" data-i18n-aria="trainerTheme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
             <button class="language-button" type="button" data-language-toggle aria-label="Switch language">&#x627;&#x644;&#x639;&#x631;&#x628;&#x64A;&#x629;</button>
-            <span class="trainer-user-pill"><span class="trainer-avatar" id="trainer-avatar" aria-hidden="true">T</span><span id="trainer-name">Trainer</span></span>
+            <button class="trainer-user-pill profile-trigger" type="button" data-profile-trigger aria-haspopup="dialog" aria-label="Open profile settings"><span class="trainer-avatar" id="trainer-avatar" data-profile-avatar aria-hidden="true">T</span><span id="trainer-name" data-profile-name>Trainer</span></button>
           </div>
         </header>
         <main class="trainer-content" id="overview">
@@ -69,7 +71,6 @@
             <div class="panel-heading"><div><p class="eyebrow" data-i18n="trainerCreateEyebrow">SCHEDULE A SESSION</p><h2 data-i18n="trainerCreateTitle">Create a group class</h2></div></div>
             <form id="class-form" class="trainer-form">
               <label class="field"><span data-i18n="trainerClassTitle">Class title</span><input name="title" maxlength="150" required placeholder="Strength fundamentals" data-i18n-placeholder="trainerClassPlaceholder"></label>
-              <label class="field"><span data-i18n="trainerDescription">Description <small data-i18n="trainerOptional">optional</small></span><textarea name="description" rows="3" maxlength="5000" placeholder="What should members expect?" data-i18n-placeholder="trainerDescriptionPlaceholder"></textarea></label>
               <label class="field trainer-select-field" id="trainer-select-field" hidden><span data-i18n="trainerCoach">Trainer</span><select id="trainer-select" name="trainer_id"></select></label>
               <div class="field-grid"><label class="field"><span data-i18n="trainerStarts">Starts</span><input id="starts-at" name="starts_at" type="datetime-local" required></label><label class="field"><span data-i18n="trainerEnds">Ends</span><input id="ends-at" name="ends_at" type="datetime-local" required></label></div>
               <label class="field"><span data-i18n="trainerCapacity">Seat capacity</span><input name="capacity" type="number" min="1" max="500" value="12" required></label>

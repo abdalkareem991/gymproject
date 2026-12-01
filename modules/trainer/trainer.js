@@ -27,17 +27,18 @@ function announce(message) {
 }
 
 function formatDateTime(value) {
-  const normalized = value.includes("T") ? value : value.replace(" ", "T") + "Z";
+  const date = window.parseApiDate?.(value);
+  if (!date) return "-";
   return new Intl.DateTimeFormat(document.documentElement.lang === "ar" ? "ar" : "en", {
     weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-  }).format(new Date(normalized));
+  }).format(date);
 }
 
 function classStatus(item) {
   if (item.status !== "SCHEDULED") return item.status;
   const now = Date.now();
-  const starts = new Date(item.starts_at.replace(" ", "T") + "Z").getTime();
-  const ends = new Date(item.ends_at.replace(" ", "T") + "Z").getTime();
+  const starts = window.parseApiDate?.(item.starts_at)?.getTime() ?? Number.POSITIVE_INFINITY;
+  const ends = window.parseApiDate?.(item.ends_at)?.getTime() ?? Number.NEGATIVE_INFINITY;
   return starts <= now && ends > now ? "IN_PROGRESS" : item.status;
 }
 
@@ -52,7 +53,7 @@ function renderMetrics() {
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const endOfDay = startOfDay + 86400000;
   const today = api.classes.filter((item) => {
-    const starts = new Date(item.starts_at.replace(" ", "T") + "Z").getTime();
+    const starts = window.parseApiDate?.(item.starts_at)?.getTime() ?? Number.NaN;
     return starts >= startOfDay && starts < endOfDay && item.status !== "CANCELLED";
   });
   const scheduled = api.classes.filter((item) => ["SCHEDULED", "IN_PROGRESS"].includes(classStatus(item)));
@@ -108,7 +109,8 @@ function classCard(item) {
   rosterButton.textContent = t("trainerViewRoster", "View roster");
   rosterButton.addEventListener("click", () => loadRoster(item));
   actions.append(rosterButton);
-  const canCancel = item.status === "SCHEDULED" && new Date(item.starts_at.replace(" ", "T") + "Z") > new Date();
+  const startsAt = window.parseApiDate?.(item.starts_at);
+  const canCancel = item.status === "SCHEDULED" && startsAt !== null && startsAt > new Date();
   if (canCancel) {
     const cancelButton = document.createElement("button");
     cancelButton.type = "button";
@@ -159,7 +161,8 @@ function renderRoster(data) {
   const classInfo = data.class;
   $("#roster-title").textContent = classInfo.title;
   $("#roster-count").textContent = `${data.roster.length} / ${classInfo.capacity}`;
-  const started = new Date(classInfo.starts_at.replace(" ", "T") + "Z") <= new Date();
+  const classStart = window.parseApiDate?.(classInfo.starts_at);
+  const started = classStart !== null && classStart <= new Date();
   const hint = classInfo.status === "CANCELLED"
     ? t("trainerClassCancelledHint", "This class was cancelled.")
     : started ? t("trainerAttendanceHint", "Mark each booked member as attended or absent.") : t("trainerAttendanceLaterHint", "Attendance controls will be available when the class starts.");
@@ -347,6 +350,7 @@ window.addEventListener("smart-gym-language-change", rerenderForLanguage);
     const fullName = `${session.user.first_name} ${session.user.last_name}`.trim();
     $("#trainer-name").textContent = fullName;
     $("#trainer-avatar").textContent = fullName.charAt(0).toUpperCase() || "T";
+    window.updateProfileTrigger?.(session.user);
     const minimum = new Date(Date.now() + 60000);
     const localMinimum = new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     $("#starts-at").min = localMinimum;

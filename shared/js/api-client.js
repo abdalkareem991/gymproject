@@ -26,6 +26,29 @@
     return safeHeaders;
   }
 
+  // Parse PostgreSQL timestamps safely, including offsets and microseconds.
+  function parseApiDate(value) {
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime()) ? null : value;
+    }
+    if (typeof value !== "string" || value.trim() === "") return null;
+
+    let normalized = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+      normalized += "T00:00:00Z";
+    } else {
+      normalized = normalized.replace(" ", "T");
+      normalized = normalized.replace(/(\.\d{3})\d+(?=(?:Z|[+-]\d{2}(?::?\d{2})?)?$)/i, "$1");
+      normalized = normalized.replace(/([+-]\d{2})$/, "$1:00");
+      if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) normalized += "Z";
+    }
+
+    const parsed = new Date(normalized);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  window.parseApiDate = parseApiDate;
+
   function validateEnvelope(result, response, url) {
     const validShape = result !== null
       && typeof result === "object"

@@ -12,7 +12,7 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $classQuery = $pdo->prepare(
-        'SELECT id, status, starts_at FROM fitness_classes WHERE id = :id FOR UPDATE'
+        'SELECT id, status, start_time AS starts_at FROM fitness_classes WHERE id = :id FOR UPDATE'
     );
     $classQuery->execute(['id' => $classId]);
     $class = $classQuery->fetch();
@@ -22,8 +22,8 @@ try {
     }
 
     $booking = $pdo->prepare(
-        'UPDATE class_bookings SET status = \'CANCELLED\', cancelled_at = CURRENT_TIMESTAMP '
-        . 'WHERE class_id = :class_id AND member_id = :member_id AND status = \'BOOKED\''
+        'UPDATE class_bookings SET status = \'CANCELLED\' '
+        . 'WHERE class_id = :class_id AND user_id = :member_id AND status = \'CONFIRMED\''
     );
     $booking->execute(['class_id' => $classId, 'member_id' => $member['id']]);
     if ($booking->rowCount() !== 1) {

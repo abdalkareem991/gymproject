@@ -8,8 +8,10 @@ $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($method === 'GET') {
     try {
         $plans = db()->query(
-            'SELECT id, title AS name, description, duration_days, price, currency, monthly_class_limit, term_class_limit '
-            . 'FROM plans WHERE is_active = TRUE ORDER BY price, title'
+            "SELECT id, name, description, duration_days, price, currency, "
+            . "CASE WHEN class_limit_type = 'MONTHLY' THEN max_classes END AS monthly_class_limit, "
+            . "CASE WHEN class_limit_type = 'TERM' THEN max_classes END AS term_class_limit "
+            . 'FROM plans WHERE is_active = TRUE ORDER BY price, name'
         )->fetchAll();
         foreach ($plans as &$plan) {
             $plan['id'] = (int) $plan['id'];
@@ -62,6 +64,9 @@ if ($duration === false) {
 if ($monthlyLimit === false || $termLimit === false) {
     json_error('Class limits must be positive whole numbers or left blank for unlimited access.', 422);
 }
+if ($monthlyLimit !== null && $termLimit !== null) {
+    json_error('Choose either a monthly or a membership-term class limit.', 422);
+}
 if (!is_valid_nonnegative_amount($price)) {
     json_error('Enter a valid plan price with up to two decimal places.', 422);
 }
@@ -79,15 +84,15 @@ try {
         'duration_days' => $duration,
         'price' => number_format((float) $price, 2, '.', ''),
         'currency' => $currency,
-        'monthly_class_limit' => $monthlyLimit,
-        'term_class_limit' => $termLimit,
+        'class_limit_type' => $monthlyLimit !== null ? 'MONTHLY' : ($termLimit !== null ? 'TERM' : 'UNLIMITED'),
+        'max_classes' => $monthlyLimit ?? $termLimit,
     ];
     if ($method === 'PATCH') {
         if ($planId === null) json_error('Choose a valid membership plan.', 422);
         $update = db()->prepare(
-            'UPDATE plans SET title = :name, description = :description, duration_days = :duration_days, '
-            . 'price = :price, currency = :currency, monthly_class_limit = :monthly_class_limit, '
-            . 'term_class_limit = :term_class_limit WHERE id = :id AND is_active = TRUE'
+            'UPDATE plans SET name = :name, description = :description, duration_days = :duration_days, '
+            . 'price = :price, currency = :currency, class_limit_type = :class_limit_type, '
+            . 'max_classes = :max_classes WHERE id = :id AND is_active = TRUE'
         );
         $update->execute([...$values, 'id' => $planId]);
         if ($update->rowCount() === 0) {
@@ -98,11 +103,11 @@ try {
         json_success(['plan_id' => $planId], 'Membership plan updated.');
     } else {
         $insert = db()->prepare(
-            'INSERT INTO plans (title, description, duration_days, price, currency, monthly_class_limit, term_class_limit) '
-            . 'VALUES (:name, :description, :duration_days, :price, :currency, :monthly_class_limit, :term_class_limit)'
+            'INSERT INTO plans (name, description, duration_days, price, currency, class_limit_type, max_classes) '
+            . 'VALUES (:name, :description, :duration_days, :price, :currency, :class_limit_type, :max_classes)'
         );
         $insert->execute($values);
-        json_success(['plan_id' => (int) db_last_insert_id(db())], 'Membership plan created.', 201);
+        json_success(['plan_id' => (int) db_last_insert_id(db(), 'plans')], 'Membership plan created.', 201);
     }
 } catch (PDOException $exception) {
     if (in_array($exception->getCode(), ['23000', '23505'], true)) {

@@ -14,10 +14,12 @@
     <link rel="stylesheet" href="shared/css/skeleton.css" />
     <link rel="stylesheet" href="shared/css/navigation-loader.css?v=20261119-2" />
     <link rel="stylesheet" href="modules/staff/staff.css?v=20261126-1" />
-    <script src="shared/js/api-client.js" defer></script>
+    <link rel="stylesheet" href="shared/css/profile.css?v=20261201-1" />
+    <script src="shared/js/api-client.js?v=20261130-1" defer></script>
+    <script src="shared/js/profile.js?v=20261201-1" defer></script>
     <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
     <script type="module" src="shared/js/core-ui.js?v=20261126-1"></script>
-    <script src="modules/staff/staff.js?v=20261126-1" defer></script>
+    <script src="modules/staff/staff.js?v=20261130-1" defer></script>
   </head>
   <body>
     <div class="skeleton-screen" data-skeleton-screen data-skeleton-wait-for-hydration aria-hidden="true">
@@ -51,7 +53,7 @@
           <div class="topbar-controls">
             <button class="icon-button" type="button" data-theme-toggle aria-label="Switch theme"><svg data-sun-icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg data-moon-icon viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg></button>
             <button class="language-button" type="button" data-language-toggle aria-label="Switch language">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</button>
-            <span class="staff-chip"><span class="staff-avatar" aria-hidden="true">S</span><span id="staff-pill-name">Staff</span></span>
+            <button class="staff-chip profile-trigger" type="button" data-profile-trigger aria-haspopup="dialog" aria-label="Open profile settings"><span class="staff-avatar" data-profile-avatar aria-hidden="true">S</span><span id="staff-pill-name" data-profile-name>Staff</span></button>
           </div>
         </header>
 

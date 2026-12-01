@@ -20,14 +20,14 @@ if ($method === 'GET') {
         $users = db()->query(
             'SELECT u.id, u.full_name, u.email, u.phone, u.role, u.status, u.created_at, '
             . 'm.id AS membership_id, m.status AS membership_status, m.start_date, m.end_date, '
-            . 'p.title AS plan_name, '
-            . '(SELECT pay.amount FROM payments pay WHERE pay.membership_id = m.id AND pay.status = \'COMPLETED\' '
+            . 'p.name AS plan_name, '
+            . '(SELECT pay.amount FROM payments pay WHERE pay.membership_id = m.id AND pay.payment_status = \'PAID\' '
             . 'ORDER BY pay.paid_at DESC, pay.id DESC LIMIT 1) AS price_paid, '
-            . '(SELECT pay.currency FROM payments pay WHERE pay.membership_id = m.id AND pay.status = \'COMPLETED\' '
+            . '(SELECT pay.currency FROM payments pay WHERE pay.membership_id = m.id AND pay.payment_status = \'PAID\' '
             . 'ORDER BY pay.paid_at DESC, pay.id DESC LIMIT 1) AS price_currency, '
             . 'CASE WHEN m.id IS NULL THEN NULL ELSE (m.end_date - CURRENT_DATE) END AS days_remaining '
             . 'FROM users u LEFT JOIN memberships m ON m.id = ('
-            . 'SELECT candidate.id FROM memberships candidate WHERE candidate.member_id = u.id '
+            . 'SELECT candidate.id FROM memberships candidate WHERE candidate.user_id = u.id '
             . 'ORDER BY CASE WHEN candidate.status IN (\'ACTIVE\', \'EXPIRING\') '
             . 'AND candidate.start_date <= CURRENT_DATE AND candidate.end_date >= CURRENT_DATE THEN 0 ELSE 1 END, '
             . 'candidate.created_at DESC, candidate.id DESC LIMIT 1) '
@@ -58,7 +58,7 @@ if ($method === 'PATCH') {
     if ($role !== null && !in_array($role, ['ADMIN', 'STAFF', 'TRAINER', 'MEMBER'], true)) {
         json_error('Choose a supported account role.', 422);
     }
-    if ($status !== null && !in_array($status, ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DISABLED'], true)) {
+    if ($status !== null && !in_array($status, ['ACTIVE', 'DISABLED'], true)) {
         json_error('Choose a supported account status.', 422);
     }
 
@@ -144,7 +144,7 @@ try {
     ]);
     json_success([
         'user' => [
-            'id' => (int) db_last_insert_id(db()),
+            'id' => (int) db_last_insert_id(db(), 'users'),
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => $email,

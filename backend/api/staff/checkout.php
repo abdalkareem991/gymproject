@@ -24,7 +24,7 @@ try {
     }
 
     $openVisit = $pdo->prepare(
-        'SELECT id FROM attendance_logs WHERE member_id = :member_id AND check_out_at IS NULL '
+        'SELECT id FROM attendance_logs WHERE user_id = :member_id AND check_out_at IS NULL '
         . 'ORDER BY check_in_at DESC LIMIT 1 FOR UPDATE'
     );
     $openVisit->execute(['member_id' => $userId]);

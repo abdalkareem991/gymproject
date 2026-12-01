@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 auth_require_method('POST');
-auth_require_csrf();
+auth_require_csrf(true);
 $input = auth_json_input();
 $email = strtolower(trim((string) ($input['email'] ?? '')));
 $password = $input['password'] ?? null;
@@ -14,7 +14,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password) || $pass
 
 try {
     $statement = db()->prepare(
-        'SELECT id, full_name, email, password_hash, role, status FROM users WHERE email = :email LIMIT 1'
+        'SELECT id, full_name, email, phone, photo_url, password_hash, role, status FROM users WHERE email = :email LIMIT 1'
     );
     $statement->execute(['email' => $email]);
     $user = $statement->fetch();
@@ -30,12 +30,12 @@ try {
         $updateHash = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
         $updateHash->execute(['hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $user['id']]);
     }
-    db()->prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = :id')->execute(['id' => $user['id']]);
+    auth_start_session();
     session_regenerate_id(true);
     $_SESSION['user'] = auth_public_user($user);
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     json_success(['user' => $_SESSION['user'], 'csrf_token' => $_SESSION['csrf_token']], 'Welcome back.');
-} catch (PDOException $exception) {
+} catch (Throwable $exception) {
     error_log('Login failed: ' . $exception->getMessage());
     json_error('Sign in is temporarily unavailable.', 500);
 }

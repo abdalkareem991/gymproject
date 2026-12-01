@@ -1,0 +1,35 @@
+.profile-trigger { appearance: none; font: inherit; cursor: pointer; }
+.profile-trigger:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.profile-trigger [data-profile-avatar] { overflow: hidden; }
+.profile-trigger [data-profile-avatar] img,.profile-photo-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.profile-dialog { width: min(540px, calc(100% - 1.5rem)); max-height: min(90vh, 900px); padding: 0; overflow: auto; border: 1px solid var(--color-border); border-radius: 1.25rem; background: var(--color-surface-raised); color: var(--color-text); box-shadow: 0 24px 80px rgb(0 0 0 / 42%); }
+.profile-dialog::backdrop { background: rgb(0 0 0 / 58%); backdrop-filter: blur(5px); }
+.profile-form { display: grid; gap: 1rem; padding: clamp(1rem, 4vw, 1.6rem); }
+.profile-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.profile-dialog-header h2 { margin: 0; font: 800 1.35rem/1.2 var(--font-heading); }
+.profile-dialog-header [data-profile-text="subtitle"] { margin: 0 0 .4rem; color: var(--color-text-muted); font-size: .78rem; }
+.profile-close { min-height: 38px; padding: .45rem .7rem; border: 1px solid var(--color-border); border-radius: .7rem; background: var(--color-surface); color: var(--color-text); font: 700 .75rem var(--font-body); cursor: pointer; }
+.profile-photo-row { display: flex; align-items: center; gap: .9rem; padding: .85rem; border: 1px solid var(--color-border); border-radius: .9rem; background: var(--color-surface); }
+.profile-photo-preview { display: grid; width: 68px; height: 68px; flex: 0 0 68px; overflow: hidden; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-accent-gradient); color: #fff; font-weight: 800; }
+.profile-photo-row>div { display: grid; justify-items: start; gap: .3rem; }
+.profile-photo-row small,.profile-password-fields>small { color: var(--color-text-muted); font-size: .72rem; }
+.profile-file-button { position: relative; display: inline-flex; min-height: 34px; align-items: center; padding: .4rem .65rem; border: 1px solid var(--color-border); border-radius: .65rem; background: var(--color-surface-raised); font-size: .74rem; font-weight: 700; cursor: pointer; }
+.profile-file-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.profile-field { display: grid; gap: .4rem; color: var(--color-text); font-size: .78rem; font-weight: 700; }
+.profile-field input,.profile-field select { width: 100%; min-height: 42px; padding: .65rem .75rem; border: 1px solid var(--color-border); border-radius: .7rem; background: var(--color-background); color: var(--color-text); font: 500 .84rem var(--font-body); }
+.profile-field input:disabled { opacity: .66; }
+.profile-password-fields,.profile-preferences { display: grid; gap: .8rem; padding-top: .9rem; border-top: 1px solid var(--color-border); }
+.profile-password-fields h3,.profile-preferences h3 { margin: 0; font: 800 .9rem var(--font-heading); }
+.profile-message { min-height: 0; margin: 0; color: var(--color-text-muted); font-size: .8rem; }
+.profile-message:empty { display: none; }
+.profile-message.is-success { color: #35c787; }
+.profile-message.is-error { color: var(--color-accent); }
+.profile-dialog-actions { display: flex; justify-content: flex-end; }
+.profile-save { min-height: 42px; padding: .65rem 1rem; border: 0; border-radius: .72rem; background: var(--color-accent-gradient); color: #fff; font: 800 .8rem var(--font-body); cursor: pointer; }
+.profile-save:disabled { opacity: .55; cursor: wait; }
+.admin-profile.profile-trigger { border: 0; background: transparent; color: var(--color-text); text-align: left; }
+.staff-chip.profile-trigger,.trainer-user-pill.profile-trigger,.member-user-pill.profile-trigger { border-color: var(--color-border); color: var(--color-text); }
+.member-user-pill.profile-trigger { padding: .3rem .8rem .3rem .35rem; text-align: left; }
+.admin-avatar img,.staff-avatar img,.trainer-avatar img,.member-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+@media (max-width: 520px) { .profile-dialog { width: calc(100% - 1rem); border-radius: 1rem; } .profile-form { gap: .8rem; } .profile-dialog-header h2 { font-size: 1.15rem; } }
+@media (max-width: 400px) { .admin-profile.profile-trigger { display: flex; } .admin-profile.profile-trigger strong { max-width: 72px; } }

@@ -23,14 +23,25 @@ function classes_id(mixed $value, string $field = 'class_id'): int
 function classes_active_membership(PDO $pdo, int $userId, bool $lock = false): array|false
 {
     $statement = $pdo->prepare(
-        'SELECT m.id, m.start_date, m.end_date, p.monthly_class_limit, p.term_class_limit '
+        'SELECT m.id, m.start_date, m.end_date, p.class_limit_type, p.max_classes '
         . 'FROM memberships m JOIN plans p ON p.id = m.plan_id '
-        . 'WHERE m.member_id = :member_id AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
+        . 'WHERE m.user_id = :member_id AND m.status IN (\'ACTIVE\', \'EXPIRING\') '
         . 'AND m.start_date <= CURRENT_DATE AND m.end_date >= CURRENT_DATE '
         . 'ORDER BY m.end_date DESC LIMIT 1' . ($lock ? ' FOR UPDATE' : '')
     );
     $statement->execute(['member_id' => $userId]);
-    return $statement->fetch();
+    $membership = $statement->fetch();
+    if (!$membership) {
+        return false;
+    }
+
+    $membership['monthly_class_limit'] = $membership['class_limit_type'] === 'MONTHLY'
+        ? (int) $membership['max_classes']
+        : null;
+    $membership['term_class_limit'] = $membership['class_limit_type'] === 'TERM'
+        ? (int) $membership['max_classes']
+        : null;
+    return $membership;
 }
 
 /** Parse a timezone-aware ISO date-time and normalize it for PostgreSQL UTC storage. */

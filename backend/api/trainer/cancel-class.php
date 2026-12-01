@@ -11,7 +11,7 @@ $classId = classes_id($input['class_id'] ?? null);
 try {
     $pdo = db();
     $pdo->beginTransaction();
-    $query = $pdo->prepare('SELECT id, trainer_id, starts_at, status FROM fitness_classes WHERE id = :id FOR UPDATE');
+    $query = $pdo->prepare('SELECT id, trainer_id, start_time AS starts_at, status FROM fitness_classes WHERE id = :id FOR UPDATE');
     $query->execute(['id' => $classId]);
     $class = $query->fetch();
     if (!$class || !trainer_can_manage($user, $class)) {

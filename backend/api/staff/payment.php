@@ -12,7 +12,7 @@ $membershipId = ($input['membership_id'] ?? '') === '' ? null : filter_var($inpu
 $amountInput = $input['amount'] ?? null;
 $method = strtoupper(trim((string) ($input['method'] ?? 'CASH')));
 $notes = trim((string) ($input['notes'] ?? ''));
-if (!$userId || (($input['membership_id'] ?? '') !== '' && !$membershipId)) {
+if (!$userId || !$membershipId) {
     json_error('Select a valid member and membership.', 422);
 }
 if (!is_valid_payment_amount($amountInput)) {
@@ -46,7 +46,7 @@ try {
     if ($membershipId !== null) {
         $membership = $pdo->prepare(
             'SELECT m.id, m.status, p.currency, p.price FROM memberships m JOIN plans p ON p.id = m.plan_id '
-            . 'WHERE m.id = :membership_id AND m.member_id = :member_id FOR UPDATE'
+            . 'WHERE m.id = :membership_id AND m.user_id = :member_id FOR UPDATE'
         );
         $membership->execute(['membership_id' => $membershipId, 'member_id' => $userId]);
         $membershipRow = $membership->fetch();
@@ -60,13 +60,13 @@ try {
         }
         $currency = $membershipRow['currency'];
         if ($membershipRow['status'] === 'PENDING') {
-            $paid = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payments WHERE membership_id = :id AND status = \'COMPLETED\'');
+            $paid = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payments WHERE membership_id = :id AND payment_status = \'PAID\'');
             $paid->execute(['id' => $membershipId]);
             if ((float) $paid->fetchColumn() + (float) $amountInput < (float) $membershipRow['price']) {
                 $pdo->rollBack();
                 json_error('The payment must cover the remaining membership price before activation.', 422);
             }
-            $activate = $pdo->prepare('UPDATE memberships SET status = \'ACTIVE\' WHERE id = :id AND status = \'PENDING\'');
+            $activate = $pdo->prepare('UPDATE memberships SET status = \'ACTIVE\', payment_status = \'PAID\' WHERE id = :id AND status = \'PENDING\'');
             $activate->execute(['id' => $membershipId]);
             if ($activate->rowCount() !== 1) {
                 $pdo->rollBack();
@@ -75,19 +75,18 @@ try {
         }
     }
     $insert = $pdo->prepare(
-        'INSERT INTO payments (member_id, membership_id, amount, currency, method, payment_type, status, received_by, paid_at, notes) '
-        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'COMPLETED\', :staff_id, CURRENT_TIMESTAMP, :notes)'
+        'INSERT INTO payments (user_id, membership_id, amount, currency, payment_method, payment_type, payment_status, paid_at, notes) '
+        . 'VALUES (:member_id, :membership_id, :amount, :currency, :method, \'SUBSCRIPTION\', \'PAID\', CURRENT_TIMESTAMP, :notes)'
     );
     $insert->execute([
         'member_id' => $userId,
         'membership_id' => $membershipId,
         'amount' => number_format((float) $amountInput, 2, '.', ''),
         'currency' => $currency,
-        'method' => $method,
-        'staff_id' => $staff['id'],
+        'method' => payment_database_method($method),
         'notes' => $notes === '' ? null : $notes,
     ]);
-    $paymentId = (int) db_last_insert_id($pdo);
+    $paymentId = (int) db_last_insert_id($pdo, 'payments');
     $pdo->commit();
     json_success([
         'payment_id' => $paymentId,

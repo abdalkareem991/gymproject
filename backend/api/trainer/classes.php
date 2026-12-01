@@ -9,15 +9,15 @@ if ($method === 'GET') {
     try {
         $where = $user['role'] === 'ADMIN' ? '' : 'WHERE c.trainer_id = :trainer_id';
         $query = db()->prepare(
-            'SELECT c.id, c.trainer_id, c.title, c.description, ct.name AS class_type, c.starts_at, c.ends_at, '
-            . 'c.capacity, c.status, SPLIT_PART(t.full_name, \' \', 1) AS trainer_first_name, '
+            "SELECT c.id, c.trainer_id, ct.name AS title, NULL::text AS description, ct.name AS class_type, c.start_time AS starts_at, c.end_time AS ends_at, "
+            . "c.capacity, CASE WHEN c.status = 'SCHEDULED' AND c.end_time <= CURRENT_TIMESTAMP THEN 'COMPLETED' ELSE c.status END AS status, SPLIT_PART(t.full_name, ' ', 1) AS trainer_first_name, "
             . 'BTRIM(SUBSTRING(t.full_name FROM CHAR_LENGTH(SPLIT_PART(t.full_name, \' \', 1)) + 1)) AS trainer_last_name, '
             . 'COUNT(DISTINCT CASE WHEN b.status <> \'CANCELLED\' THEN b.id END) AS booked_count '
             . 'FROM fitness_classes c JOIN users t ON t.id = c.trainer_id '
             . 'JOIN class_types ct ON ct.id = c.class_type_id '
             . 'LEFT JOIN class_bookings b ON b.class_id = c.id ' . $where . ' '
-            . 'GROUP BY c.id, c.trainer_id, c.title, c.description, ct.name, c.starts_at, c.ends_at, '
-            . 'c.capacity, c.status, t.full_name ORDER BY c.starts_at DESC LIMIT 100'
+            . 'GROUP BY c.id, c.trainer_id, c.start_time, c.end_time, ct.name, '
+            . 'c.capacity, c.status, t.full_name ORDER BY c.start_time DESC LIMIT 100'
         );
         if ($user['role'] === 'ADMIN') {
             $query->execute();
@@ -95,16 +95,19 @@ try {
         json_error('Choose an active trainer account.', 422);
     }
 
-    $pdo->exec("INSERT INTO class_types (name, description) VALUES ('General Training', 'General gym training session') ON CONFLICT (name) DO NOTHING");
-    $classTypeId = (int) $pdo->query("SELECT id FROM class_types WHERE name = 'General Training' LIMIT 1")->fetchColumn();
-    $pdo->exec("INSERT INTO rooms (name, capacity, description) VALUES ('Main Gym', 500, 'Main training floor') ON CONFLICT (name) DO NOTHING");
+    $classTypeInsert = $pdo->prepare('INSERT INTO class_types (name) VALUES (:name) ON CONFLICT (name) DO NOTHING');
+    $classTypeInsert->execute(['name' => $title]);
+    $classTypeLookup = $pdo->prepare('SELECT id FROM class_types WHERE name = :name LIMIT 1');
+    $classTypeLookup->execute(['name' => $title]);
+    $classTypeId = (int) $classTypeLookup->fetchColumn();
+    $pdo->exec("INSERT INTO rooms (name, max_capacity) VALUES ('Main Gym', 500) ON CONFLICT (name) DO NOTHING");
     $roomId = (int) $pdo->query("SELECT id FROM rooms WHERE name = 'Main Gym' LIMIT 1")->fetchColumn();
     $roomLock = $pdo->prepare('SELECT id FROM rooms WHERE id = :id FOR UPDATE');
     $roomLock->execute(['id' => $roomId]);
 
     $overlap = $pdo->prepare(
         'SELECT id FROM fitness_classes WHERE status = \'SCHEDULED\' '
-        . 'AND starts_at < :ends_at AND ends_at > :starts_at '
+        . 'AND start_time < :ends_at AND end_time > :starts_at '
         . 'AND (trainer_id = :trainer_id OR room_id = :room_id) LIMIT 1'
     );
     $overlap->execute([
@@ -119,20 +122,18 @@ try {
     }
 
     $insert = $pdo->prepare(
-        'INSERT INTO fitness_classes (class_type_id, trainer_id, room_id, title, description, starts_at, ends_at, capacity) '
-        . 'VALUES (:class_type_id, :trainer_id, :room_id, :title, :description, :starts_at, :ends_at, :capacity)'
+        'INSERT INTO fitness_classes (class_type_id, trainer_id, room_id, start_time, end_time, capacity) '
+        . 'VALUES (:class_type_id, :trainer_id, :room_id, :starts_at, :ends_at, :capacity)'
     );
     $insert->execute([
         'class_type_id' => $classTypeId,
         'trainer_id' => $trainerId,
         'room_id' => $roomId,
-        'title' => $title,
-        'description' => $description === '' ? null : $description,
         'starts_at' => $startsAt->format('Y-m-d H:i:s'),
         'ends_at' => $endsAt->format('Y-m-d H:i:s'),
         'capacity' => $capacity,
     ]);
-    $classId = (int) db_last_insert_id($pdo);
+    $classId = (int) db_last_insert_id($pdo, 'fitness_classes');
     $pdo->commit();
     json_success(['class_id' => $classId], 'Class scheduled successfully.', 201);
 } catch (Throwable $exception) {

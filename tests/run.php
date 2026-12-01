@@ -119,8 +119,7 @@ $tests = [
     'exposes only public account fields' => static function (): void {
         $public = auth_public_user([
             'id' => '8',
-            'first_name' => 'Ava',
-            'last_name' => 'Member',
+            'full_name' => 'Ava Member',
             'email' => 'ava@example.test',
             'role' => 'MEMBER',
             'status' => 'ACTIVE',
@@ -130,6 +129,7 @@ $tests = [
             'id' => 8,
             'first_name' => 'Ava',
             'last_name' => 'Member',
+            'full_name' => 'Ava Member',
             'email' => 'ava@example.test',
             'role' => 'MEMBER',
         ], $public);

@@ -16,7 +16,7 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $query = $pdo->prepare(
-        'SELECT c.trainer_id, c.starts_at, c.status AS class_status, b.status AS booking_status '
+        'SELECT c.trainer_id, c.start_time AS starts_at, c.status AS class_status, b.status AS booking_status '
         . 'FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
         . 'WHERE b.id = :booking_id FOR UPDATE'
     );
@@ -30,12 +30,12 @@ try {
         $pdo->rollBack();
         json_error('Attendance can be recorded after the class has started.', 409);
     }
-    if ($booking['booking_status'] !== 'BOOKED') {
+    if ($booking['booking_status'] !== 'CONFIRMED') {
         $pdo->rollBack();
         json_error('Attendance has already been recorded for this booking.', 409);
     }
 
-    $update = $pdo->prepare('UPDATE class_bookings SET status = :status WHERE id = :id AND status = \'BOOKED\'');
+    $update = $pdo->prepare('UPDATE class_bookings SET status = :status WHERE id = :id AND status = \'CONFIRMED\'');
     $update->execute(['status' => $status, 'id' => $bookingId]);
     $pdo->commit();
     json_success(['booking_id' => $bookingId, 'status' => $status], 'Attendance saved.');

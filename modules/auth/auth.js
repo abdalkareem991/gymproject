@@ -70,10 +70,19 @@ form.addEventListener("submit", async (event) => {
   delete payload.password_confirm;
 
   try {
-    const result = await window.ApiClient.post(form.dataset.endpoint, payload, {
+    const submitLogin = () => window.ApiClient.post(form.dataset.endpoint, payload, {
       redirectOn401: false,
       headers: { "X-CSRF-Token": csrfToken },
     });
+    let result;
+    try {
+      result = await submitLogin();
+    } catch (error) {
+      if (error.status !== 403) throw error;
+      const session = await window.ApiClient.get("api/auth/session.php");
+      csrfToken = session.data.csrf_token;
+      result = await submitLogin();
+    }
     csrfToken = result.data.csrf_token;
     if (rememberInput) {
       try {

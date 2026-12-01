@@ -62,14 +62,14 @@ try {
             'phone' => $phone === '' ? null : $phone,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         ]);
-        json_success(['member_id' => (int) db_last_insert_id(db())], 'Member account created.', 201);
+        json_success(['member_id' => (int) db_last_insert_id(db(), 'users')], 'Member account created.', 201);
     }
 
     $memberId = positive_id($input['member_id'] ?? null);
     if ($memberId === null) json_error('Choose a valid member account.', 422);
     if ($method === 'PATCH') {
         $status = $input['status'] ?? '';
-        if (!in_array($status, ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DISABLED'], true)) json_error('Choose a supported member status.', 422);
+        if (!in_array($status, ['ACTIVE', 'DISABLED'], true)) json_error('Choose a supported member status.', 422);
         $update = db()->prepare('UPDATE users SET status = :status WHERE id = :id AND role = \'MEMBER\'');
         $update->execute(['status' => $status, 'id' => $memberId]);
         if ($update->rowCount() === 0) {
@@ -83,14 +83,14 @@ try {
     }
 
     // Account records are referenced by financial and attendance history, so deletion is a safe deactivation.
-    $deactivate = db()->prepare('UPDATE users SET status = \'INACTIVE\' WHERE id = :id AND role = \'MEMBER\'');
+    $deactivate = db()->prepare('UPDATE users SET status = \'DISABLED\' WHERE id = :id AND role = \'MEMBER\'');
     $deactivate->execute(['id' => $memberId]);
     if ($deactivate->rowCount() === 0) {
         $exists = db()->prepare('SELECT id FROM users WHERE id = :id AND role = \'MEMBER\'');
         $exists->execute(['id' => $memberId]);
         if (!$exists->fetch()) json_error('Member account not found.', 404);
     }
-    json_success(['member_id' => $memberId, 'status' => 'INACTIVE'], 'Member account deactivated.');
+    json_success(['member_id' => $memberId, 'status' => 'DISABLED'], 'Member account deactivated.');
 } catch (PDOException $exception) {
     if (in_array($exception->getCode(), ['23000', '23505'], true)) json_error('An account with this email or phone number already exists.', 409);
     error_log('Administrator member change failed: ' . $exception->getMessage());

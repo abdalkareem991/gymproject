@@ -17,7 +17,7 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $request = $pdo->prepare(
-        'SELECT id FROM memberships WHERE id = :id AND member_id = :member_id AND status = \'PENDING\' FOR UPDATE'
+        'SELECT id FROM memberships WHERE id = :id AND user_id = :member_id AND status = \'PENDING\' FOR UPDATE'
     );
     $request->execute(['id' => $membershipId, 'member_id' => $member['id']]);
     if (!$request->fetch()) {
@@ -31,7 +31,7 @@ try {
     }
 
     $completedPayment = $pdo->prepare(
-        'SELECT id FROM payments WHERE membership_id = :membership_id AND status = \'COMPLETED\' LIMIT 1'
+        'SELECT id FROM payments WHERE membership_id = :membership_id AND payment_status = \'PAID\' LIMIT 1'
     );
     $completedPayment->execute(['membership_id' => $membershipId]);
     if ($completedPayment->fetch()) {
@@ -40,7 +40,7 @@ try {
     }
 
     $cancel = $pdo->prepare(
-        'UPDATE memberships SET status = \'CANCELLED\' WHERE id = :id AND member_id = :member_id AND status = \'PENDING\''
+        'UPDATE memberships SET status = \'CANCELLED\' WHERE id = :id AND user_id = :member_id AND status = \'PENDING\''
     );
     $cancel->execute(['id' => $membershipId, 'member_id' => $member['id']]);
     if ($cancel->rowCount() !== 1) {

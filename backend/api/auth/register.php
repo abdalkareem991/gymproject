@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 auth_require_method('POST');
-auth_require_csrf();
+auth_require_csrf(true);
 $input = auth_json_input();
 
 $firstName = trim((string) ($input['first_name'] ?? ''));
@@ -47,12 +47,16 @@ try {
         'password_hash' => password_hash($password, PASSWORD_DEFAULT),
     ]);
     $user = [
-        'id' => (int) db_last_insert_id(db()),
+        'id' => (int) db_last_insert_id(db(), 'users'),
         'first_name' => $firstName,
         'last_name' => $lastName,
+        'full_name' => $firstName . ' ' . $lastName,
         'email' => $email,
+        'phone' => $phone === '' ? null : $phone,
+        'photo_url' => null,
         'role' => 'MEMBER',
     ];
+    auth_start_session();
     session_regenerate_id(true);
     $_SESSION['user'] = $user;
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

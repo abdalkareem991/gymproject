@@ -16,6 +16,7 @@ let selectedAdminMember = null;
 let memberSearchTimer = null;
 let memberManagementTimer = null;
 let directoryUsers = [];
+let teamDirectoryRequest = null;
 let activeUserFilter = "ALL";
 let paymentSettings = { cash_enabled: true, bank_transfer_enabled: true, online_enabled: false };
 
@@ -31,18 +32,23 @@ function announce(message) {
 }
 
 function formatDateTime(value) {
+  const parsedDate = window.parseApiDate?.(value);
+  if (!parsedDate) return "-";
   if (!value) return "—";
   return new Intl.DateTimeFormat(document.documentElement.lang, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(`${value.replace(" ", "T")}Z`));
+  }).format(parsedDate);
 }
 
 function formatMonth(month) {
+  const parsedMonth = window.parseApiDate?.(`${month}-01`);
+  if (!parsedMonth) return "-";
   return new Intl.DateTimeFormat(document.documentElement.lang, {
     month: "short",
     year: "numeric",
-  }).format(new Date(`${month}-01T00:00:00Z`));
+      timeZone: "UTC",
+  }).format(parsedMonth);
 }
 
 function setMetrics(metrics) {
@@ -175,13 +181,16 @@ function renderGrowthChart(growth) {
 }
 
 function renderAttendanceChart(attendance) {
-  const labels = attendance.days.map((day) =>
-    new Intl.DateTimeFormat(document.documentElement.lang, {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${day}T00:00:00Z`)),
-  );
+  const labels = attendance.days.map((day) => {
+    const date = window.parseApiDate?.(`${day}T00:00:00Z`);
+    return date
+      ? new Intl.DateTimeFormat(document.documentElement.lang, {
+          month: "short",
+          day: "numeric",
+          timeZone: "UTC",
+        }).format(date)
+      : "-";
+  });
   replaceChart("attendance", $("#attendance-chart"), {
     type: "bar",
     data: {
@@ -405,7 +414,7 @@ async function loadPlans() {
 }
 
 async function loadTeam() {
-  const data = await requestJson("api/admin/team.php");
+  const data = await loadAdminTeamData();
   const list = $("#team-list");
   list.replaceChildren();
   if (!data.team.length) {
@@ -552,7 +561,7 @@ function renderUserDirectory() {
     roleSelect.value = user.role;
     const statusSelect = document.createElement("select");
     statusSelect.setAttribute("aria-label", `${t("changeStatus", "Change status")} · ${user.full_name}`);
-    for (const [value, key, fallback] of [["ACTIVE", "active", "Active"], ["INACTIVE", "inactive", "Inactive"], ["SUSPENDED", "suspended", "Suspended"], ["DISABLED", "disabled", "Disabled"]]) {
+    for (const [value, key, fallback] of [["ACTIVE", "active", "Active"], ["DISABLED", "disabled", "Disabled"]]) {
       statusSelect.add(new Option(t(key, fallback), value));
     }
     statusSelect.value = user.status;
@@ -602,7 +611,7 @@ function renderUserDirectory() {
 async function loadUserDirectory() {
   const body = $("#member-management-list");
   try {
-    const data = await requestJson("api/admin/team.php");
+    const data = await loadAdminTeamData();
     directoryUsers = data.users || [];
     renderUserDirectory();
   } catch (error) {
@@ -614,6 +623,15 @@ async function loadUserDirectory() {
     row.append(cell);
     body.append(row);
   }
+}
+
+function loadAdminTeamData() {
+  if (!teamDirectoryRequest) {
+    teamDirectoryRequest = requestJson("api/admin/team.php").finally(() => {
+      teamDirectoryRequest = null;
+    });
+  }
+  return teamDirectoryRequest;
 }
 
 function updateMembershipButton() {
@@ -991,6 +1009,7 @@ window.addEventListener("smart-gym-language-change", () => {
     $("#admin-name").textContent =
       `${session.user.first_name} ${session.user.last_name}`;
     $("#admin-avatar").textContent = `${session.user.first_name?.[0] || "A"}${session.user.last_name?.[0] || ""}`.toUpperCase();
+    window.updateProfileTrigger?.(session.user);
     $("#membership-starts-on").value = new Date().toISOString().slice(0, 10);
     const today = new Date().toISOString().slice(0, 10);
     const from = new Date(Date.now() - 29 * 86_400_000)
