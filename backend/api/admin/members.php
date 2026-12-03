@@ -62,7 +62,9 @@ try {
             'phone' => $phone === '' ? null : $phone,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         ]);
-        json_success(['member_id' => (int) db_last_insert_id(db(), 'users')], 'Member account created.', 201);
+        $createdId = (int) db_last_insert_id(db(), 'users');
+        admin_audit_record((int) $user['id'], 'MEMBER_ACCOUNT_CREATED', $createdId, $firstName . ' ' . $lastName);
+        json_success(['member_id' => $createdId], 'Member account created.', 201);
     }
 
     $memberId = positive_id($input['member_id'] ?? null);
@@ -79,6 +81,9 @@ try {
             if (!$current) json_error('Member account not found.', 404);
             if ($current['status'] !== $status) json_error('Member status could not be updated.', 409);
         }
+        $nameQuery = db()->prepare('SELECT full_name FROM users WHERE id = :id AND role = \'MEMBER\'');
+        $nameQuery->execute(['id' => $memberId]);
+        admin_audit_record((int) $user['id'], 'MEMBER_STATUS_UPDATED', $memberId, (string) $nameQuery->fetchColumn(), ['status' => $status]);
         json_success(['member_id' => $memberId, 'status' => $status], 'Member status updated.');
     }
 
@@ -90,6 +95,9 @@ try {
         $exists->execute(['id' => $memberId]);
         if (!$exists->fetch()) json_error('Member account not found.', 404);
     }
+    $nameQuery = db()->prepare('SELECT full_name FROM users WHERE id = :id AND role = \'MEMBER\'');
+    $nameQuery->execute(['id' => $memberId]);
+    admin_audit_record((int) $user['id'], 'MEMBER_STATUS_UPDATED', $memberId, (string) $nameQuery->fetchColumn(), ['status' => 'DISABLED']);
     json_success(['member_id' => $memberId, 'status' => 'DISABLED'], 'Member account deactivated.');
 } catch (PDOException $exception) {
     if (in_array($exception->getCode(), ['23000', '23505'], true)) json_error('An account with this email or phone number already exists.', 409);

@@ -179,6 +179,7 @@ try {
         ],
         'recent_payments' => $recentPayments,
         'recent_members' => $recentMembers,
+        'recent_activity' => admin_audit_recent(12),
     ]);
 } catch (Throwable $exception) {
     error_log('Administrator dashboard query failed: ' . $exception->getMessage());

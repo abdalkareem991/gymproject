@@ -91,6 +91,9 @@ if ($methodRequest === 'PATCH') {
             ]);
         }
         $pdo->commit();
+        $nameQuery = $pdo->prepare('SELECT full_name FROM users WHERE id = :id');
+        $nameQuery->execute(['id' => $membership['member_id']]);
+        admin_audit_record((int) $admin['id'], $decision === 'APPROVED' ? 'MEMBERSHIP_APPROVED' : 'MEMBERSHIP_REJECTED', (int) $membership['member_id'], (string) $nameQuery->fetchColumn(), ['membership_id' => $membershipId]);
         json_success(['membership_id' => $membershipId, 'status' => $decision === 'APPROVED' ? 'ACTIVE' : 'CANCELLED'], 'Membership request updated.');
     } catch (Throwable $exception) {
         if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
@@ -200,6 +203,9 @@ try {
     ]);
     $paymentId = (int) db_last_insert_id($pdo, 'payments');
     $pdo->commit();
+    $memberNameQuery = $pdo->prepare('SELECT full_name FROM users WHERE id = :id');
+    $memberNameQuery->execute(['id' => $memberId]);
+    admin_audit_record((int) $admin['id'], 'MEMBERSHIP_ACTIVATED', $memberId, (string) $memberNameQuery->fetchColumn(), ['membership_id' => $membershipId, 'plan_id' => $planId]);
 
     json_success([
         'membership_id' => $membershipId,

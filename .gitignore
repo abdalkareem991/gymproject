@@ -1,4 +1,5 @@
 backend/database/backups/
+backend/storage/admin-audit.jsonl
 .env
 .env.*
 !.env.example

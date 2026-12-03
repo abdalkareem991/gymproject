@@ -3,6 +3,32 @@ const $ = (selector) => document.querySelector(selector);
 const t = (key) => window.smartGymTranslations?.[document.documentElement.lang]?.[key]
   || window.smartGymTranslations?.en?.[key]
   || key;
+const staffViewNames = new Set(["overview", "gate", "walkin", "requests", "members"]);
+function showStaffView(requestedView, updateHistory = false) {
+  const view = staffViewNames.has(requestedView) ? requestedView : "overview";
+  document.body.dataset.staffPage = view;
+  document.querySelectorAll("[data-staff-view]").forEach((section) => {
+    section.hidden = section.dataset.staffView !== view;
+  });
+  document.querySelectorAll("[data-staff-nav]").forEach((link) => {
+    if (link.dataset.staffNav === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  if (updateHistory && window.location.hash !== "#" + view) {
+    window.history.pushState({ staffView: view }, "", "#" + view);
+  }
+  window.scrollTo(0, 0);
+  if (view === "requests" && state.sessionReady) refreshMembershipRequests();
+}
+document.querySelectorAll("[data-staff-nav]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    showStaffView(link.dataset.staffNav, true);
+  });
+});
+window.addEventListener("popstate", () => showStaffView(window.location.hash.slice(1)));
+window.addEventListener("hashchange", () => showStaffView(window.location.hash.slice(1)));
+showStaffView(window.location.hash.slice(1));
 
 function announce(message) {
   const target = $("#notice");
@@ -14,6 +40,23 @@ async function requestJson(url, options = {}) {
   const result = await window.apiClient(url, options);
   return { ...(result.data || {}), message: result.message };
 }
+
+async function refreshStaffNotifications() {
+  try {
+    const data = await requestJson("api/staff/notifications.php");
+    const count = Number(data.pending_membership_requests) || 0;
+    const badge = $("#staff-notification-count");
+    const button = $("#staff-notifications");
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.hidden = count === 0;
+    button.setAttribute("aria-label", `${t("membershipNotifications")}: ${count}`);
+  } catch (error) {
+    console.warn("Could not refresh membership notifications.", error);
+  }
+}
+
+$("#staff-notifications").addEventListener("click", () => showStaffView("requests", true));
+window.addEventListener("smart-gym-language-change", refreshStaffNotifications);
 
 function renderPaymentOptions() {
   const labels = {
@@ -213,8 +256,11 @@ function renderDirectory(members) {
       activate.type = "button";
       activate.addEventListener("click", () => {
         chooseMember(member);
-        document.querySelector("#walk-in").scrollIntoView({ behavior: "smooth" });
-        window.setTimeout(() => $("#payment-form [name='amount']").focus(), 350);
+        showStaffView("walkin", true);
+        window.requestAnimationFrame(() => {
+          $("#payment-form [name='amount']").focus();
+          $(".pending-payment-card").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
       });
       actionGroup.append(activate);
     }
@@ -238,6 +284,65 @@ async function loadDirectory() {
     const row = document.createElement("tr");
     row.append(cell);
     $("#member-directory-body").replaceChildren(row);
+  }
+}
+
+async function refreshMembershipRequests() {
+  const list = $("#staff-membership-requests");
+  if (!list) return;
+  try {
+    const data = await requestJson("api/staff/membership-requests.php");
+    list.replaceChildren();
+    if (!data.requests?.length) {
+      list.append(safeText("p", "muted", t("staffNoMembershipRequests")));
+      return;
+    }
+    for (const request of data.requests) {
+      const card = document.createElement("article");
+      card.className = "surface-card staff-request-card";
+      const identity = document.createElement("div");
+      identity.append(
+        safeText("strong", "", personName(request)),
+        safeText("small", "muted", `${request.member_code || `#${request.user_id}`} | ${request.email}${request.phone ? ` | ${request.phone}` : ""}`),
+      );
+      const plan = safeText("span", "tag", request.plan_name);
+      const period = safeText("p", "muted small", `${t("staffRequestPeriod")}: ${request.start_date} – ${request.end_date}`);
+      const price = safeText("strong", "staff-request-price", `${Number(request.price).toFixed(2)} ${request.currency}`);
+      const review = safeText("button", "button button-primary", t("staffReviewActivate"));
+      review.type = "button";
+      review.addEventListener("click", () => {
+        chooseMember({
+          id: request.user_id,
+          member_code: request.member_code,
+          full_name: request.full_name,
+          email: request.email,
+          phone: request.phone,
+          account_status: "ACTIVE",
+          membership_id: request.membership_id,
+          membership_status: "PENDING",
+          plan_name: request.plan_name,
+          duration_days: request.duration_days,
+          start_date: request.start_date,
+          end_date: request.end_date,
+          balance_due: request.price,
+        });
+        showStaffView("walkin", true);
+        window.requestAnimationFrame(() => {
+          $("#payment-form [name='amount']").focus();
+          $(".pending-payment-card").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      });
+      const meta = document.createElement("div");
+      meta.className = "staff-request-meta";
+      meta.append(plan, price);
+      const actions = document.createElement("div");
+      actions.className = "staff-request-actions";
+      actions.append(review);
+      card.append(identity, period, meta, actions);
+      list.append(card);
+    }
+  } catch (error) {
+    list.replaceChildren(safeText("p", "feedback", error.message));
   }
 }
 
@@ -427,13 +532,15 @@ $("#payment-form").addEventListener("submit", async (event) => {
     });
     $("#payment-message").textContent = `${payment.message} ${payment.amount} ${payment.currency}`;
     await Promise.all([refreshOverview(), loadDirectory(), refreshSelectedMember()]);
+    await Promise.all([refreshMembershipRequests(), refreshStaffNotifications()]);
   } catch (error) {
     $("#payment-message").textContent = error.message;
     button.disabled = false;
   }
 });
 
-$("#refresh").addEventListener("click", () => Promise.all([refreshOverview(), loadDirectory()]));
+$("#refresh").addEventListener("click", () => Promise.all([refreshOverview(), loadDirectory(), refreshStaffNotifications()]));
+$("#refresh-staff-requests").addEventListener("click", () => refreshMembershipRequests());
 $("#logout").addEventListener("click", async () => {
   try {
     await requestJson("api/auth/logout.php", { method: "POST", headers: { "X-CSRF-Token": state.csrfToken } });
@@ -461,7 +568,12 @@ $("#logout").addEventListener("click", async () => {
     $("#staff-pill-name").textContent = name;
     $(".staff-avatar").textContent = name.charAt(0).toUpperCase() || "S";
     window.updateProfileTrigger?.(session.user);
-    await Promise.all([refreshOverview(), loadPlans(), loadDirectory(), loadPaymentOptions()]);
+    state.sessionReady = true;
+    await Promise.all([refreshOverview(), loadPlans(), loadDirectory(), loadPaymentOptions(), refreshMembershipRequests(), refreshStaffNotifications()]);
+    window.setInterval(() => {
+      refreshStaffNotifications();
+      if (document.body.dataset.staffPage === "requests") refreshMembershipRequests();
+    }, 30_000);
   } catch (error) {
     announce(error.message);
   } finally {

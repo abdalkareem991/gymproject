@@ -9,6 +9,34 @@ const palette = [
 ];
 const $ = (selector) => document.querySelector(selector);
 const t = (key, fallback = key) => window.smartGymTranslations?.[document.documentElement.lang]?.[key] || fallback;
+const adminViewNames = new Set(["dashboard", "users", "accounts", "settings"]);
+function showAdminView(requestedView, updateHistory = false) {
+  const view = adminViewNames.has(requestedView) ? requestedView : "dashboard";
+  document.body.dataset.adminPage = view;
+  document.querySelectorAll("[data-admin-view]").forEach((section) => {
+    section.hidden = section.dataset.adminView !== view;
+  });
+  document.querySelectorAll("[data-admin-nav]").forEach((link) => {
+    if (link.dataset.adminNav === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  if (updateHistory && window.location.hash !== "#" + view) {
+    window.history.pushState({ adminView: view }, "", "#" + view);
+  }
+  if (view === "dashboard" && dashboardData) {
+    window.requestAnimationFrame(() => renderDashboard(dashboardData));
+  }
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll("[data-admin-nav]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    showAdminView(link.dataset.adminNav, true);
+  });
+});
+window.addEventListener("popstate", () => showAdminView(window.location.hash.slice(1)));
+window.addEventListener("hashchange", () => showAdminView(window.location.hash.slice(1)));
 let csrfToken = "";
 let dashboardData = null;
 let adminPlans = [];
@@ -19,11 +47,32 @@ let directoryUsers = [];
 let teamDirectoryRequest = null;
 let activeUserFilter = "ALL";
 let paymentSettings = { cash_enabled: true, bank_transfer_enabled: true, online_enabled: false };
+showAdminView(window.location.hash.slice(1));
 
 async function requestJson(url, options = {}) {
   const result = await window.apiClient(url, options);
   return { ...(result.data || {}), message: result.message };
 }
+
+async function refreshAdminNotifications() {
+  try {
+    const data = await requestJson("api/staff/notifications.php");
+    const count = Number(data.pending_membership_requests) || 0;
+    const badge = $("#admin-notification-count");
+    const button = $("#admin-notifications");
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.hidden = count === 0;
+    button.setAttribute("aria-label", `${t("membershipNotifications", "Membership requests")}: ${count}`);
+  } catch (error) {
+    console.warn("Could not refresh membership notifications.", error);
+  }
+}
+
+$("#admin-notifications").addEventListener("click", () => {
+  showAdminView("accounts", true);
+  loadMembershipRequests().catch((error) => announce(error.message));
+});
+window.addEventListener("smart-gym-language-change", refreshAdminNotifications);
 
 function announce(message) {
   const notice = $("#notice");
@@ -273,11 +322,55 @@ function renderMembers(members) {
   }
 }
 
+function renderAdminActivity(entries) {
+  const list = $("#admin-activity-list");
+  list.replaceChildren();
+  if (!entries?.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = t("noAdminActivity", "No account or membership actions have been recorded yet.");
+    list.append(empty);
+    return;
+  }
+  const actionLabels = {
+    MEMBER_ACCOUNT_CREATED: "activityMemberCreated",
+    TEAM_ACCOUNT_CREATED: "activityTeamCreated",
+    ACCOUNT_UPDATED: "activityAccountUpdated",
+    MEMBER_STATUS_UPDATED: "activityMemberStatusUpdated",
+    MEMBERSHIP_APPROVED: "activityMembershipApproved",
+    MEMBERSHIP_REJECTED: "activityMembershipRejected",
+    MEMBERSHIP_ACTIVATED: "activityMembershipActivated",
+  };
+  for (const entry of entries) {
+    const row = document.createElement("div");
+    row.className = "member-row admin-activity-row";
+    const details = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = t(actionLabels[entry.action] || "activityAdminChange", "Administrative change");
+    const target = document.createElement("span");
+    target.textContent = `${entry.target_name || t("unknownUser", "User")} · #${entry.target_id ?? "—"}`;
+    const metadata = document.createElement("small");
+    const detailParts = [];
+    if (entry.details?.role) detailParts.push(`${t("roleColumn", "Role")}: ${t(`role${entry.details.role[0]}${entry.details.role.slice(1).toLowerCase()}`, entry.details.role)}`);
+    if (entry.details?.status) detailParts.push(`${t("statusColumn", "Status")}: ${t(entry.details.status.toLowerCase(), entry.details.status)}`);
+    if (entry.actor_id) detailParts.push(`${t("activityByAdmin", "Admin")}: #${entry.actor_id}`);
+    metadata.textContent = detailParts.join(" · ");
+    details.append(title, target);
+    if (metadata.textContent) details.append(metadata);
+    const date = document.createElement("time");
+    date.dateTime = entry.created_at || "";
+    date.textContent = formatDateTime(entry.created_at);
+    row.append(details, date);
+    list.append(row);
+  }
+}
+
 function renderDashboard(data) {
   dashboardData = data;
   setMetrics(data.metrics);
   renderPayments(data.recent_payments);
   renderMembers(data.recent_members);
+  renderAdminActivity(data.recent_activity || []);
   if (typeof Chart === "undefined") {
     $("#revenue-currency").disabled = true;
     announce(t("chartUnavailable", "Dashboard data loaded, but Chart.js could not be reached."));
@@ -370,6 +463,7 @@ async function loadPlans() {
       select.add(option);
     }
   }
+  updateMembershipButton();
 
   const list = $("#plan-list");
   list.replaceChildren();
@@ -413,13 +507,13 @@ async function loadPlans() {
   }
 }
 
-async function loadTeam() {
-  const data = await loadAdminTeamData();
+async function loadTeam(forceRefresh = false) {
+  const data = await loadAdminTeamData(forceRefresh);
   const list = $("#team-list");
   list.replaceChildren();
   if (!data.team.length) {
     const empty = document.createElement("p");
-    empty.className = "muted small";
+    empty.className = "team-directory-empty muted small";
     empty.textContent = t("noTeamAccounts", "No trainers or reception staff accounts yet.");
     list.append(empty);
     return;
@@ -513,9 +607,14 @@ function createDirectoryCell(text, className = "") {
 function renderUserDirectory() {
   const body = $("#member-management-list");
   const query = $("#member-management-search").value.trim().toLowerCase();
+  const roleFilter = $("#role-filter").value;
+  const statusFilter = $("#status-filter").value;
   const users = directoryUsers.filter((user) => {
     const searchable = `${user.id} ${user.full_name} ${user.email} ${user.phone || ""}`.toLowerCase();
-    return directoryMatchesFilter(user) && (!query || searchable.includes(query));
+    return directoryMatchesFilter(user)
+      && (roleFilter === "ALL" || user.role === roleFilter)
+      && (statusFilter === "ALL" || user.status === statusFilter)
+      && (!query || searchable.includes(query));
   });
   body.replaceChildren();
   if (!users.length) {
@@ -625,8 +724,8 @@ async function loadUserDirectory() {
   }
 }
 
-function loadAdminTeamData() {
-  if (!teamDirectoryRequest) {
+function loadAdminTeamData(forceRefresh = false) {
+  if (forceRefresh || !teamDirectoryRequest) {
     teamDirectoryRequest = requestJson("api/admin/team.php").finally(() => {
       teamDirectoryRequest = null;
     });
@@ -635,8 +734,32 @@ function loadAdminTeamData() {
 }
 
 function updateMembershipButton() {
-  $("#activate-membership").disabled =
-    !selectedAdminMember || !$("#membership-plan").value;
+  const planSelected = Boolean($("#membership-plan").value);
+  const amountValue = $("#membership-amount").value.trim();
+  const validAmount = amountValue !== "" && Number.isFinite(Number(amountValue)) && Number(amountValue) >= 0;
+  const formComplete = Boolean(
+    selectedAdminMember
+      && $("#membership-user-id").value
+      && planSelected
+      && $("#membership-starts-on").value
+      && validAmount
+      && $("#payment-method").value,
+  );
+  $("#activate-membership").disabled = !formComplete;
+  $("#selected-admin-member").dataset.selected = String(Boolean(selectedAdminMember));
+
+  const readinessMessage = !selectedAdminMember
+    ? t("activationChooseMember", "Search and select a member to continue.")
+    : !planSelected
+      ? t("activationChoosePlan", "Choose a membership plan to continue.")
+      : !$("#membership-starts-on").value
+        ? t("activationChooseStartDate", "Choose the membership start date.")
+        : !validAmount
+          ? t("activationEnterAmount", "Enter a valid payment amount.")
+          : !$("#payment-method").value
+            ? t("activationChoosePayment", "Choose a payment method.")
+            : t("activationReady", "All details are ready. You can activate this membership.");
+  $("#activation-readiness").textContent = readinessMessage;
 }
 
 function createPaymentMethodSelect(selected = "") {
@@ -754,6 +877,7 @@ async function reviewMembershipRequest(request, decision, amount, method, button
     });
     announce(result.message);
     await Promise.all([loadMembershipRequests(), loadDashboard(), loadUserDirectory()]);
+    refreshAdminNotifications();
   } catch (error) {
     announce(error.message);
     button.disabled = false;
@@ -837,6 +961,8 @@ $("#member-management-search").addEventListener("input", () => {
   clearTimeout(memberManagementTimer);
   memberManagementTimer = setTimeout(renderUserDirectory, 120);
 });
+$("#role-filter").addEventListener("change", renderUserDirectory);
+$("#status-filter").addEventListener("change", renderUserDirectory);
 document.querySelectorAll("[data-user-filter]").forEach((button) => {
   button.addEventListener("click", () => {
     activeUserFilter = button.dataset.userFilter;
@@ -875,11 +1001,12 @@ $("#membership-form").addEventListener("submit", async (event) => {
     form.reset();
     selectedAdminMember = null;
     $("#membership-user-id").value = "";
-    $("#selected-admin-member").textContent = "No member selected.";
+    $("#selected-admin-member").textContent = t("noMemberSelected", "No member selected.");
     $("#membership-starts-on").value = new Date().toISOString().slice(0, 10);
     $("#membership-amount").value = "";
     updateMembershipButton();
     await Promise.all([loadDashboard(), loadPlans(), loadMembershipRequests(), loadUserDirectory()]);
+    refreshAdminNotifications();
   } catch (error) {
     setOperationMessage("#membership-message", error.message);
     updateMembershipButton();
@@ -915,16 +1042,20 @@ $("#payment-settings-form").addEventListener("submit", async (event) => {
 $("#admin-member-search").addEventListener("input", () => {
   selectedAdminMember = null;
   $("#membership-user-id").value = "";
-  $("#selected-admin-member").textContent = "No member selected.";
+  $("#selected-admin-member").textContent = t("noMemberSelected", "No member selected.");
   updateMembershipButton();
   clearTimeout(memberSearchTimer);
   memberSearchTimer = setTimeout(searchAdminMembers, 250);
 });
+$("#membership-starts-on").addEventListener("change", updateMembershipButton);
+$("#membership-amount").addEventListener("input", updateMembershipButton);
+$("#payment-method").addEventListener("change", updateMembershipButton);
 $("#membership-plan").addEventListener("change", (event) => {
   const selected = event.currentTarget.selectedOptions[0];
   if (selected?.dataset.price) $("#membership-amount").value = selected.dataset.price;
   updateMembershipButton();
 });
+$("#refresh-team").addEventListener("click", () => loadTeam(true).catch((error) => announce(error.message)));
 function reportRange() {
   const from = $("#report-from").value;
   const to = $("#report-to").value;
@@ -963,10 +1094,7 @@ $("#export-payments").addEventListener("click", () =>
 $("#export-attendance").addEventListener("click", () =>
   downloadReport("attendance"),
 );
-$("#refresh").addEventListener("click", () =>
-  Promise.all([loadDashboard(), loadPlans(), loadTeam(), loadUserDirectory(), loadMembershipRequests()])
-    .catch((error) => announce(error.message)),
-);
+$("#refresh").addEventListener("click", () => loadDashboard());
 $("#logout").addEventListener("click", async () => {
   try {
     await requestJson("api/auth/logout.php", {
@@ -982,6 +1110,7 @@ $("#logout").addEventListener("click", async () => {
 window.addEventListener("smart-gym-language-change", () => {
   renderUserDirectory();
   if (dashboardData) renderDashboard(dashboardData);
+  updateMembershipButton();
   const editingPlan = Boolean($("#plan-id").value);
   $("#save-plan").textContent = t(editingPlan ? "saveChanges" : "createPlan", editingPlan ? "Save changes" : "Create plan");
   $("#plan-dialog-title").textContent = t(editingPlan ? "editPlan" : "createPlan", editingPlan ? "Edit plan" : "Create plan");
@@ -1010,6 +1139,8 @@ window.addEventListener("smart-gym-language-change", () => {
       `${session.user.first_name} ${session.user.last_name}`;
     $("#admin-avatar").textContent = `${session.user.first_name?.[0] || "A"}${session.user.last_name?.[0] || ""}`.toUpperCase();
     window.updateProfileTrigger?.(session.user);
+    refreshAdminNotifications();
+    window.setInterval(refreshAdminNotifications, 30_000);
     $("#membership-starts-on").value = new Date().toISOString().slice(0, 10);
     const today = new Date().toISOString().slice(0, 10);
     const from = new Date(Date.now() - 29 * 86_400_000)
@@ -1019,6 +1150,7 @@ window.addEventListener("smart-gym-language-change", () => {
     $("#report-to").value = today;
     await loadPaymentSettings();
     await Promise.all([loadDashboard(), loadPlans(), loadTeam(), loadUserDirectory(), loadMembershipRequests()]);
+    refreshAdminNotifications();
   } catch (error) {
     announce(error.message);
   } finally {

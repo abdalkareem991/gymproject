@@ -65,7 +65,7 @@ if ($method === 'PATCH') {
     try {
         $pdo = db();
         $pdo->beginTransaction();
-        $lookup = $pdo->prepare('SELECT id, role, status FROM users WHERE id = :id FOR UPDATE');
+        $lookup = $pdo->prepare('SELECT id, full_name, role, status FROM users WHERE id = :id FOR UPDATE');
         $lookup->execute(['id' => $userId]);
         $target = $lookup->fetch();
         if (!$target) {
@@ -89,6 +89,10 @@ if ($method === 'PATCH') {
         $update = $pdo->prepare('UPDATE users SET role = :role, status = :status WHERE id = :id');
         $update->execute(['role' => $nextRole, 'status' => $nextStatus, 'id' => $userId]);
         $pdo->commit();
+        admin_audit_record((int) $admin['id'], 'ACCOUNT_UPDATED', $userId, (string) $target['full_name'], [
+            'role' => $nextRole,
+            'status' => $nextStatus,
+        ]);
         json_success(['user_id' => $userId, 'role' => $nextRole, 'status' => $nextStatus], 'User account updated.');
     } catch (Throwable $exception) {
         if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
@@ -142,9 +146,11 @@ try {
         'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         'role' => $role,
     ]);
+    $createdId = (int) db_last_insert_id(db(), 'users');
+    admin_audit_record((int) $admin['id'], 'TEAM_ACCOUNT_CREATED', $createdId, $firstName . ' ' . $lastName, ['role' => $role]);
     json_success([
         'user' => [
-            'id' => (int) db_last_insert_id(db(), 'users'),
+            'id' => $createdId,
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => $email,
