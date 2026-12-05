@@ -1,9 +1,9 @@
-const state = { csrfToken: "", member: null, searchTimer: null, directoryTimer: null, plans: [], overview: null, paymentMethods: ["CASH", "BANK_TRANSFER"] };
+const state = { csrfToken: "", member: null, searchTimer: null, directoryTimer: null, plans: [], overview: null, paymentMethods: ["CASH", "BANK_TRANSFER"], classRows: [], classTrainers: [] };
 const $ = (selector) => document.querySelector(selector);
 const t = (key) => window.smartGymTranslations?.[document.documentElement.lang]?.[key]
   || window.smartGymTranslations?.en?.[key]
   || key;
-const staffViewNames = new Set(["overview", "gate", "walkin", "requests", "members"]);
+const staffViewNames = new Set(["overview", "gate", "walkin", "requests", "members", "classes"]);
 function showStaffView(requestedView, updateHistory = false) {
   const view = staffViewNames.has(requestedView) ? requestedView : "overview";
   document.body.dataset.staffPage = view;
@@ -19,6 +19,7 @@ function showStaffView(requestedView, updateHistory = false) {
   }
   window.scrollTo(0, 0);
   if (view === "requests" && state.sessionReady) refreshMembershipRequests();
+  if (view === "classes" && state.sessionReady) loadStaffClasses();
 }
 document.querySelectorAll("[data-staff-nav]").forEach((link) => {
   link.addEventListener("click", (event) => {
@@ -40,6 +41,202 @@ async function requestJson(url, options = {}) {
   const result = await window.apiClient(url, options);
   return { ...(result.data || {}), message: result.message };
 }
+
+const staffWeekOrder = [6, 7, 1, 2, 3, 4, 5];
+const staffDayKeys = { 1: "trainerDayMon", 2: "trainerDayTue", 3: "trainerDayWed", 4: "trainerDayThu", 5: "trainerDayFri", 6: "trainerDaySat", 7: "trainerDaySun" };
+
+function staffDate(value) {
+  const date = window.parseApiDate?.(value);
+  if (!date) return "-";
+  return new Intl.DateTimeFormat(document.documentElement.lang === "ar" ? "ar-JO" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+}
+
+function staffTime(value) {
+  const date = window.parseApiDate?.(value);
+  return date ? new Intl.DateTimeFormat(document.documentElement.lang === "ar" ? "ar-JO" : "en-GB", { hour: "numeric", minute: "2-digit" }).format(date) : "-";
+}
+
+function staffGroupedClasses() {
+  const groups = new Map();
+  for (const [index, item] of state.classRows.entries()) {
+    const key = item.schedule_group_id === null || item.schedule_group_id === undefined
+      ? `legacy-${item.id ?? index}`
+      : String(item.schedule_group_id);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const timestamp = (value) => window.parseApiDate?.(value)?.getTime() ?? Number.POSITIVE_INFINITY;
+  return [...groups.entries()].map(([id, occurrences]) => ({ id, occurrences: occurrences.sort((a, b) => timestamp(a.starts_at) - timestamp(b.starts_at)) }))
+    .sort((a, b) => timestamp(a.occurrences[0]?.starts_at) - timestamp(b.occurrences[0]?.starts_at));
+}
+
+function renderStaffClasses() {
+  const list = $("#staff-class-list");
+  if (!list) return;
+  const groups = staffGroupedClasses();
+  $("#staff-class-group-count").textContent = String(groups.length);
+  list.replaceChildren();
+  if (!groups.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted small";
+    empty.textContent = t("staffClassNoSchedules");
+    list.append(empty);
+    return;
+  }
+  for (const group of groups) {
+    const first = group.occurrences[0];
+    const row = document.createElement("article");
+    row.className = "staff-class-group";
+    const details = document.createElement("div");
+    details.className = "staff-class-group-details";
+    const title = document.createElement("strong");
+    title.textContent = first.title || first.class_type || "-";
+    const meta = document.createElement("span");
+    meta.textContent = `${first.trainer_first_name || ""} ${first.trainer_last_name || ""}`.trim() || "-";
+    const dates = group.occurrences.map((item) => window.parseApiDate?.(item.starts_at)).filter(Boolean);
+    const weekdaySet = new Set(dates.map((date) => date.getDay() || 7));
+    const days = staffWeekOrder.filter((day) => weekdaySet.has(day)).map((day) => t(staffDayKeys[day])).join(" · ");
+    const times = `${staffTime(first.starts_at)} – ${staffTime(first.ends_at)}`;
+    const summary = document.createElement("span");
+    summary.className = "staff-class-group-summary";
+    summary.textContent = `${days || "-"} · ${times} · ${staffDate(dates[0])} – ${staffDate(dates.at(-1))} · ${t("staffClassOccurrencesCount").replace("{count}", String(group.occurrences.length))} · ${first.booked_count || 0}/${first.capacity || 0}`;
+    details.append(title, meta, summary);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "button button-secondary staff-class-toggle";
+    toggle.textContent = t("staffShowClassDates");
+    const occurrences = document.createElement("div");
+    occurrences.className = "staff-class-occurrences";
+    occurrences.hidden = true;
+    for (const item of group.occurrences) {
+      const occurrence = document.createElement("div");
+      occurrence.className = "staff-class-occurrence";
+      const date = document.createElement("span");
+      date.textContent = `${staffDate(item.starts_at)} · ${staffTime(item.starts_at)}–${staffTime(item.ends_at)}`;
+      const stateText = document.createElement("span");
+      stateText.textContent = `${item.status || "-"} · ${item.booked_count || 0}/${item.capacity || 0}`;
+      occurrence.append(date, stateText);
+      occurrences.append(occurrence);
+    }
+    toggle.addEventListener("click", () => {
+      occurrences.hidden = !occurrences.hidden;
+      toggle.textContent = occurrences.hidden ? t("staffShowClassDates") : t("staffHideClassDates");
+    });
+    row.append(details, toggle, occurrences);
+    list.append(row);
+  }
+}
+
+function updateStaffClassSummary() {
+  const form = $("#staff-class-form");
+  if (!form) return;
+  const summary = $("#staff-class-summary");
+  const button = $("#staff-class-submit");
+  const start = $("#staff-repeat-start").value;
+  const until = $("#staff-repeat-until").value;
+  const weekdays = [...form.querySelectorAll('[name="weekdays"]:checked')];
+  const startTime = $("#staff-class-starts").value;
+  const endTime = $("#staff-class-ends").value;
+  const errorKey = !weekdays.length ? "trainerChooseWeekdays"
+    : !start || !until || !startTime || !endTime ? "trainerCompleteSchedule"
+      : until < start ? "trainerInvalidRepeatRange"
+        : (Date.parse(`${until}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86400000 > 183 ? "trainerRepeatLimit"
+          : endTime <= startTime ? "trainerInvalidClassTimes"
+            : (Date.parse(`2000-01-01T${endTime}:00Z`) - Date.parse(`2000-01-01T${startTime}:00Z`)) / 60000 > 240 ? "trainerClassTooLong" : "";
+  let count = 0;
+  if (!errorKey) {
+    const cursor = new Date(`${start}T12:00:00`);
+    const last = new Date(`${until}T12:00:00`);
+    const selected = new Set(weekdays.map((day) => Number(day.value)));
+    while (cursor <= last) {
+      if (selected.has(cursor.getDay() || 7)) {
+        const startsAt = new Date(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}T${startTime}:00`);
+        if (startsAt <= new Date()) { summary.textContent = t("trainerDateInPast"); button.disabled = true; return; }
+        count += 1;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+  const error = errorKey || (count ? "" : "trainerNoDatesForPattern");
+  summary.textContent = error ? t(error) : t("trainerOccurrenceSummary").replace("{count}", String(count));
+  const validTrainer = Boolean($("#staff-class-trainer").value);
+  button.disabled = Boolean(error) || !validTrainer;
+}
+
+function populateStaffTrainerSelect() {
+  const select = $("#staff-class-trainer");
+  const selected = select.value;
+  select.replaceChildren(new Option(t("trainerChooseCoach"), ""));
+  for (const trainer of state.classTrainers) select.add(new Option(trainer.full_name, String(trainer.id)));
+  if (state.classTrainers.some((trainer) => String(trainer.id) === selected)) select.value = selected;
+  if (!state.classTrainers.length) select.add(new Option(t("trainerNoActiveCoaches"), ""));
+  select.disabled = state.classTrainers.length === 0;
+  updateStaffClassSummary();
+}
+
+async function loadStaffClasses() {
+  const list = $("#staff-class-list");
+  if (!list) return;
+  $("#staff-class-message").textContent = "";
+  try {
+    const [schedule, coaches] = await Promise.all([requestJson("api/trainer/classes.php"), requestJson("api/trainer/coaches.php")]);
+    state.classRows = Array.isArray(schedule.classes) ? schedule.classes : [];
+    state.classTrainers = Array.isArray(coaches.trainers) ? coaches.trainers : [];
+    populateStaffTrainerSelect();
+    renderStaffClasses();
+  } catch (error) {
+    $("#staff-class-message").textContent = error.message || t("staffClassLoadFailed");
+  }
+}
+
+function setStaffClassDefaults() {
+  const first = new Date();
+  first.setDate(first.getDate() + 1);
+  const last = new Date(first);
+  last.setDate(last.getDate() + 83);
+  const asValue = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  $("#staff-repeat-start").value = asValue(first);
+  $("#staff-repeat-start").min = asValue(new Date());
+  $("#staff-repeat-until").value = asValue(last);
+  $("#staff-repeat-until").min = asValue(first);
+  $("#staff-repeat-start").max = asValue(new Date(first.getTime() + 182 * 86400000));
+  $("#staff-repeat-until").max = asValue(new Date(first.getTime() + 182 * 86400000));
+  $("#staff-class-starts").value = "17:00";
+  $("#staff-class-ends").value = "18:00";
+  updateStaffClassSummary();
+}
+
+$("#staff-class-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const button = $("#staff-class-submit");
+  const payload = Object.fromEntries(new FormData(form).entries());
+  payload.weekdays = [...form.querySelectorAll('[name="weekdays"]:checked')].map((day) => Number(day.value));
+  payload.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  button.disabled = true;
+  $("#staff-class-message").textContent = "";
+  try {
+    const result = await requestJson("api/trainer/classes.php", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": state.csrfToken }, body: JSON.stringify(payload) });
+    $("#staff-class-message").textContent = t("staffClassCreated").replace("{count}", String(result.occurrence_count || 0));
+    form.reset();
+    form.querySelector('[name="capacity"]').value = "12";
+    form.querySelector('[name="weekdays"][value="1"]').checked = true;
+    form.querySelector('[name="weekdays"][value="3"]').checked = true;
+    form.querySelector('[name="weekdays"][value="5"]').checked = true;
+    setStaffClassDefaults();
+    await loadStaffClasses();
+  } catch (error) {
+    $("#staff-class-message").textContent = error.message;
+  } finally {
+    updateStaffClassSummary();
+  }
+});
+
+$("#staff-class-form").addEventListener("input", updateStaffClassSummary);
+$("#staff-class-form").addEventListener("change", updateStaffClassSummary);
+$("#refresh-staff-classes").addEventListener("click", loadStaffClasses);
+window.addEventListener("smart-gym-language-change", () => { populateStaffTrainerSelect(); renderStaffClasses(); updateStaffClassSummary(); });
 
 async function refreshStaffNotifications() {
   try {
@@ -569,7 +766,8 @@ $("#logout").addEventListener("click", async () => {
     $(".staff-avatar").textContent = name.charAt(0).toUpperCase() || "S";
     window.updateProfileTrigger?.(session.user);
     state.sessionReady = true;
-    await Promise.all([refreshOverview(), loadPlans(), loadDirectory(), loadPaymentOptions(), refreshMembershipRequests(), refreshStaffNotifications()]);
+    setStaffClassDefaults();
+    await Promise.all([refreshOverview(), loadPlans(), loadDirectory(), loadPaymentOptions(), refreshMembershipRequests(), refreshStaffNotifications(), loadStaffClasses()]);
     window.setInterval(() => {
       refreshStaffNotifications();
       if (document.body.dataset.staffPage === "requests") refreshMembershipRequests();
@@ -590,6 +788,8 @@ window.addEventListener("smart-gym-language-change", () => {
   if (state.member) chooseMember(state.member);
   else setAccessBanner(null);
   if (state.overview) renderActivity(state.overview);
+  renderStaffClasses();
+  populateStaffTrainerSelect();
   if ($("#member-search").value.trim().length >= 2) searchMembers();
   loadDirectory();
 });

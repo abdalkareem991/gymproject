@@ -124,3 +124,19 @@ body.sidebar-collapsed .main-column { margin-left: var(--sidebar-collapsed-width
 .staff-request-actions { grid-area: actions; justify-self: end; }
 .staff-request-actions .button { white-space: nowrap; }
 @media (max-width: 600px) { .staff-request-card { grid-template-columns: 1fr; grid-template-areas: "identity" "meta" "period" "actions"; } .staff-request-actions { justify-self: stretch; } .staff-request-actions .button { width: 100%; } }
+.staff-class-message { min-height: 1.2rem; margin: .65rem 0; color: var(--color-success); font-size: .82rem; }
+.staff-classes-card, .staff-create-class-card { margin-top: 1rem; }
+.staff-class-list { display: grid; gap: .65rem; margin-top: 1rem; }
+.staff-class-group { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .7rem 1rem; padding: .85rem 1rem; border: 1px solid var(--color-border); border-radius: .8rem; background: var(--color-surface-raised); }
+.staff-class-group-details { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; min-width: 0; }
+.staff-class-group-details > strong { color: var(--color-text); }
+.staff-class-group-details > span { color: var(--color-text-muted); font-size: .76rem; }
+.staff-class-group-details .staff-class-group-summary { flex-basis: 100%; }
+.staff-class-toggle { white-space: nowrap; }
+.staff-class-occurrences { display: grid; grid-column: 1 / -1; border-top: 1px solid var(--color-border); }
+.staff-class-occurrence { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem .1rem; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); font-size: .74rem; }
+.staff-class-occurrence:last-child { border-bottom: 0; }
+.staff-class-submit { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
+.staff-class-submit .field-hint { margin: 0; color: var(--color-text-muted); font-size: .78rem; }
+.staff-class-submit .button { min-width: 220px; }
+@media (max-width: 700px) { .staff-class-group { grid-template-columns: 1fr; } .staff-class-toggle { justify-self: start; } .staff-class-submit { align-items: stretch; flex-direction: column; } .staff-class-submit .button { width: 100%; min-width: 0; } .staff-class-occurrence { align-items: flex-start; flex-direction: column; gap: .2rem; } }

@@ -56,7 +56,8 @@ try {
         . 'FROM class_bookings b JOIN fitness_classes c ON c.id = b.class_id '
         . 'JOIN class_types ct ON ct.id = c.class_type_id JOIN users t ON t.id = c.trainer_id '
         . 'WHERE b.user_id = :member_id AND b.status <> \'CANCELLED\' '
-        . 'AND (c.start_time > CURRENT_TIMESTAMP OR b.status IN (\'ATTENDED\', \'CANCELLED\')) ORDER BY c.start_time DESC LIMIT 30'
+        . 'AND (c.start_time > CURRENT_TIMESTAMP OR b.status IN (\'ATTENDED\', \'CANCELLED\')) '
+        . 'ORDER BY CASE WHEN c.start_time > CURRENT_TIMESTAMP AND b.status = \'CONFIRMED\' THEN 0 ELSE 1 END, c.start_time ASC LIMIT 30'
     );
     $bookings->execute(['member_id' => $user['id']]);
 

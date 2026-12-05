@@ -13,13 +13,14 @@
     <link rel="stylesheet" href="shared/css/layout.css?v=20261116-4" />
     <link rel="stylesheet" href="shared/css/skeleton.css" />
     <link rel="stylesheet" href="shared/css/navigation-loader.css?v=20261119-2" />
-    <link rel="stylesheet" href="modules/staff/staff.css?v=20261203-1" />
+    <link rel="stylesheet" href="modules/staff/staff.css?v=20261205-2" />
+    <link rel="stylesheet" href="modules/trainer/trainer.css?v=20261205-3" />
     <link rel="stylesheet" href="shared/css/profile.css?v=20261201-1" />
     <script src="shared/js/api-client.js?v=20261130-1" defer></script>
     <script src="shared/js/profile.js?v=20261201-1" defer></script>
     <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
-    <script type="module" src="shared/js/core-ui.js?v=20261203-1"></script>
-    <script src="modules/staff/staff.js?v=20261203-1" defer></script>
+    <script type="module" src="shared/js/core-ui.js?v=20261205-4"></script>
+    <script src="modules/staff/staff.js?v=20261205-3" defer></script>
   </head>
   <body>
     <div class="skeleton-screen" data-skeleton-screen data-skeleton-wait-for-hydration aria-hidden="true">
@@ -42,6 +43,7 @@
           <a class="sidebar-link" href="#walkin" data-staff-nav="walkin"><span class="nav-icon" aria-hidden="true">03</span><span class="sidebar-link-label" data-i18n="staffWalkIn">Walk-in & payments</span></a>
           <a class="sidebar-link" href="#requests" data-staff-nav="requests"><span class="nav-icon" aria-hidden="true">04</span><span class="sidebar-link-label" data-i18n="staffMembershipRequests">Membership requests</span></a>
           <a class="sidebar-link" href="#members" data-staff-nav="members"><span class="nav-icon" aria-hidden="true">05</span><span class="sidebar-link-label" data-i18n="staffDirectory">Members directory</span></a>
+          <a class="sidebar-link" href="#classes" data-staff-nav="classes"><span class="nav-icon" aria-hidden="true">06</span><span class="sidebar-link-label" data-i18n="staffClassSchedules">Group classes</span></a>
         </nav>
         <div class="sidebar-spacer"></div>
         <div class="sidebar-portal"><span id="staff-name" class="sr-only">Staff workspace</span><a id="admin-link" href="admin.html" hidden>Admin portal</a><a id="trainer-link" href="trainer.html" hidden>Trainer portal</a><button id="logout" class="button button-secondary" type="button" data-i18n="staffLogout">Logout</button></div>
@@ -122,6 +124,23 @@
           <section id="requests" class="staff-section" data-staff-view="requests">
             <div class="section-heading compact"><div><p class="eyebrow" data-i18n="staffMembershipRequestsEyebrow">MEMBERSHIP REQUESTS</p><h1 data-i18n="staffMembershipRequests">Membership requests</h1><p class="muted" data-i18n="staffMembershipRequestsSubtitle">Review members waiting for reception payment and activation.</p></div><button id="refresh-staff-requests" class="button button-secondary" type="button" data-i18n="staffRefresh">Refresh data</button></div>
             <div id="staff-membership-requests" class="staff-request-list" aria-live="polite"><p class="muted" data-i18n="staffRequestsLoading">Loading membership requests...</p></div>
+          </section>
+
+          <section id="classes" class="staff-section" data-staff-view="classes">
+            <div class="section-heading compact"><div><p class="eyebrow" data-i18n="staffClassesEyebrow">CLASS OPERATIONS</p><h1 data-i18n="staffClassesTitle">Group classes</h1><p class="muted" data-i18n="staffClassesSubtitle">View every trainer's schedule and create a weekly class series.</p></div><button id="refresh-staff-classes" class="button button-secondary" type="button" data-i18n="staffRefresh">Refresh data</button></div>
+            <div id="staff-class-message" class="staff-class-message" role="status" aria-live="polite"></div>
+            <article class="surface-card staff-classes-card"><div class="card-heading"><div><p class="eyebrow" data-i18n="staffAllSchedules">ALL SCHEDULES</p><h2 data-i18n="staffClassListTitle">Trainer schedules</h2></div><span id="staff-class-group-count" class="status-pill">0</span></div><div id="staff-class-list" class="staff-class-list" aria-live="polite"><p class="muted small" data-i18n="staffClassesLoading">Loading class schedules...</p></div></article>
+            <article class="surface-card staff-create-class-card"><div class="card-heading"><div><p class="eyebrow" data-i18n="staffScheduleSeries">WEEKLY SCHEDULE</p><h2 data-i18n="staffCreateClassTitle">Create a group class</h2></div></div>
+              <form id="staff-class-form" class="trainer-form staff-class-form">
+                <label class="field"><span data-i18n="trainerClassTitle">Class title</span><input name="title" maxlength="100" required placeholder="Strength fundamentals" data-i18n-placeholder="trainerClassPlaceholder"></label>
+                <label class="field"><span data-i18n="trainerCoach">Trainer</span><select id="staff-class-trainer" name="trainer_id" required><option value="" data-i18n="trainerLoadingCoaches">Loading trainers...</option></select></label>
+                <fieldset class="field recurrence-days"><legend data-i18n="trainerRepeatDays">Repeat weekly on</legend><div class="weekday-options"><label><input type="checkbox" name="weekdays" value="6"><span data-i18n="trainerDaySat">Saturday</span></label><label><input type="checkbox" name="weekdays" value="7"><span data-i18n="trainerDaySun">Sunday</span></label><label><input type="checkbox" name="weekdays" value="1" checked><span data-i18n="trainerDayMon">Monday</span></label><label><input type="checkbox" name="weekdays" value="2"><span data-i18n="trainerDayTue">Tuesday</span></label><label><input type="checkbox" name="weekdays" value="3" checked><span data-i18n="trainerDayWed">Wednesday</span></label><label><input type="checkbox" name="weekdays" value="4"><span data-i18n="trainerDayThu">Thursday</span></label><label><input type="checkbox" name="weekdays" value="5" checked><span data-i18n="trainerDayFri">Friday</span></label></div></fieldset>
+                <div class="field-grid"><label class="field"><span data-i18n="trainerFirstDate">First date</span><input id="staff-repeat-start" name="start_date" type="date" lang="en-GB" required><small data-i18n="trainerDateFormat">DD/MM/YYYY</small></label><label class="field"><span data-i18n="trainerRepeatUntil">Repeat until</span><input id="staff-repeat-until" name="repeat_until" type="date" lang="en-GB" required><small data-i18n="trainerDateFormat">DD/MM/YYYY</small></label></div>
+                <div class="field-grid"><label class="field"><span data-i18n="trainerStarts">Starts</span><input id="staff-class-starts" name="start_time" type="time" required></label><label class="field"><span data-i18n="trainerEnds">Ends</span><input id="staff-class-ends" name="end_time" type="time" required></label></div>
+                <label class="field"><span data-i18n="trainerCapacity">Seat capacity</span><input name="capacity" type="number" min="1" max="500" value="12" required></label>
+                <div class="staff-class-submit"><p id="staff-class-summary" class="field-hint" aria-live="polite"></p><button id="staff-class-submit" class="button button-primary" type="submit" disabled data-i18n="trainerPublish">Schedule weekly classes</button></div>
+              </form>
+            </article>
           </section>
 
           <section id="members" class="staff-section" data-staff-view="members">

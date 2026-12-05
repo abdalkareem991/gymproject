@@ -13,13 +13,15 @@
     <link rel="stylesheet" href="shared/css/layout.css?v=20261116-5">
     <link rel="stylesheet" href="shared/css/skeleton.css">
     <link rel="stylesheet" href="shared/css/navigation-loader.css?v=20261119-2">
-    <link rel="stylesheet" href="modules/trainer/trainer.css?v=20261118-1">
+    <link rel="stylesheet" href="modules/trainer/trainer.css?v=20261205-4">
+    <link rel="stylesheet" href="shared/css/class-reminders.css?v=20261205-2">
     <script src="shared/js/api-client.js?v=20261130-1" defer></script>
     <link rel="stylesheet" href="shared/css/profile.css?v=20261201-1">
     <script src="shared/js/profile.js?v=20261201-1" defer></script>
-    <script src="modules/trainer/trainer.js?v=20261130-1" defer></script>
+    <script src="shared/js/class-reminders.js?v=20261205-2" defer></script>
+    <script src="modules/trainer/trainer.js?v=20261205-5" defer></script>
     <script src="shared/js/navigation-loader.js?v=20261119-2" defer></script>
-    <script type="module" src="shared/js/core-ui.js?v=20261119-1"></script>
+    <script type="module" src="shared/js/core-ui.js?v=20261205-4"></script>
   </head>
   <body>
     <div class="skeleton-screen trainer-skeleton" data-skeleton-screen data-skeleton-wait-for-hydration aria-hidden="true">
@@ -35,6 +37,7 @@
           <a class="sidebar-link" href="#overview"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span><span class="sidebar-link-label" data-i18n="trainerOverview">Trainer overview</span></a>
           <a class="sidebar-link" href="#schedule"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18m-13 4h3m3 0h3m-9 4h3"/></svg></span><span class="sidebar-link-label" data-i18n="trainerScheduledClasses">My scheduled classes</span></a>
           <a class="sidebar-link" href="#roster"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m3-11v6m-3-3h6"/></svg></span><span class="sidebar-link-label" data-i18n="trainerRosterAttendance">Class roster &amp; attendance</span></a>
+          <a class="sidebar-link" href="#new-session"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sidebar-link-label" data-i18n="trainerCreateTitle">Create a group class</span></a>
         </nav>
         <div class="sidebar-spacer"></div>
         <button id="logout" class="sidebar-link sidebar-logout" type="button"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><span class="sidebar-link-label" data-i18n="signOut">Sign out</span></button>
@@ -58,23 +61,26 @@
             <article class="metric-card"><span data-i18n="trainerKpiCompleted">COMPLETED SESSIONS</span><strong id="kpi-completed">0</strong><small data-i18n="trainerKpiCompletedHint">Sessions marked completed</small></article>
           </section>
           <section class="panel schedule-panel" id="schedule">
-            <div class="panel-heading"><div><p class="eyebrow" data-i18n="trainerScheduleEyebrow">YOUR COACHING CALENDAR</p><h2 data-i18n="trainerScheduleTitle">My scheduled group classes</h2></div><span id="class-count" class="count-badge">0</span></div>
+            <div class="panel-heading"><div><p class="eyebrow" data-i18n="trainerScheduleEyebrow">YOUR COACHING CALENDAR</p><h2 data-i18n="trainerScheduleTitle">My scheduled group classes</h2></div><div class="schedule-tools"><label class="class-filter-label"><span data-i18n="trainerFilterClasses">Filter classes</span><select id="class-filter"><option value="UPCOMING" data-i18n="trainerFilterUpcoming">Upcoming</option><option value="TODAY" data-i18n="trainerFilterToday">Today</option><option value="PAST" data-i18n="trainerFilterPast">Past</option><option value="CANCELLED" data-i18n="trainerFilterCancelled">Cancelled</option><option value="ALL" data-i18n="trainerFilterAll">All classes</option></select></label><span id="class-count" class="count-badge">0</span></div></div>
             <div id="class-list" class="class-grid"><p class="muted" data-i18n="trainerLoading">Loading...</p></div>
           </section>
           <section class="panel roster-panel" id="roster">
             <div class="panel-heading"><div><p class="eyebrow" data-i18n="trainerAttendanceEyebrow">CLASS ROSTER &amp; ATTENDANCE</p><h2 id="roster-title" data-i18n="trainerChooseClass">Choose a class</h2></div><span id="roster-count" class="count-badge">&mdash;</span></div>
             <p id="roster-hint" class="muted" data-i18n="trainerRosterHint">Select a scheduled class to view its roster.</p>
             <div class="attendance-summary" id="attendance-summary" hidden><span><b id="attendance-present">0</b> <span data-i18n="trainerPresent">Present</span></span><span><b id="attendance-absent">0</b> <span data-i18n="trainerAbsent">Absent</span></span><span><b id="attendance-pending">0</b> <span data-i18n="trainerPending">Pending</span></span></div>
-            <div class="roster-table-wrap"><table class="roster-table"><thead><tr><th data-i18n="trainerMemberId">Member ID</th><th data-i18n="trainerMemberName">Full name</th><th data-i18n="trainerPhone">Phone</th><th data-i18n="trainerSubscription">Subscription</th><th data-i18n="trainerAttendanceStatus">Attendance</th><th data-i18n="trainerActions">Actions</th></tr></thead><tbody id="roster-list"></tbody></table></div>
+            <div class="roster-table-wrap" id="roster-table-wrap" hidden><table class="roster-table"><thead><tr><th data-i18n="trainerMemberId">Member ID</th><th data-i18n="trainerMemberName">Full name</th><th data-i18n="trainerPhone">Phone</th><th data-i18n="trainerSubscription">Subscription</th><th data-i18n="trainerAttendanceStatus">Attendance</th><th data-i18n="trainerActions">Actions</th></tr></thead><tbody id="roster-list"></tbody></table></div>
           </section>
           <section class="panel create-panel" id="new-session">
             <div class="panel-heading"><div><p class="eyebrow" data-i18n="trainerCreateEyebrow">SCHEDULE A SESSION</p><h2 data-i18n="trainerCreateTitle">Create a group class</h2></div></div>
             <form id="class-form" class="trainer-form">
-              <label class="field"><span data-i18n="trainerClassTitle">Class title</span><input name="title" maxlength="150" required placeholder="Strength fundamentals" data-i18n-placeholder="trainerClassPlaceholder"></label>
-              <label class="field trainer-select-field" id="trainer-select-field" hidden><span data-i18n="trainerCoach">Trainer</span><select id="trainer-select" name="trainer_id"></select></label>
-              <div class="field-grid"><label class="field"><span data-i18n="trainerStarts">Starts</span><input id="starts-at" name="starts_at" type="datetime-local" required></label><label class="field"><span data-i18n="trainerEnds">Ends</span><input id="ends-at" name="ends_at" type="datetime-local" required></label></div>
+              <label class="field"><span data-i18n="trainerClassTitle">Class title</span><input name="title" maxlength="100" required placeholder="Strength fundamentals" data-i18n-placeholder="trainerClassPlaceholder"></label>
+              <label class="field trainer-select-field" id="trainer-select-field" hidden><span data-i18n="trainerCoach">Trainer</span><select id="trainer-select" name="trainer_id" required><option value="" data-i18n="trainerLoadingCoaches">Loading trainers...</option></select><small id="trainer-select-status" class="field-hint" role="status"></small></label>
+              <label class="field trainer-identity-field" id="trainer-identity-field" hidden><span data-i18n="trainerCoach">Trainer</span><input id="trainer-identity" type="text" readonly aria-readonly="true"></label>
+              <fieldset class="field recurrence-days"><legend data-i18n="trainerRepeatDays">Repeat weekly on</legend><div class="weekday-options"><label><input type="checkbox" name="weekdays" value="6"><span data-i18n="trainerDaySat">Saturday</span></label><label><input type="checkbox" name="weekdays" value="7"><span data-i18n="trainerDaySun">Sunday</span></label><label><input type="checkbox" name="weekdays" value="1" checked><span data-i18n="trainerDayMon">Monday</span></label><label><input type="checkbox" name="weekdays" value="2"><span data-i18n="trainerDayTue">Tuesday</span></label><label><input type="checkbox" name="weekdays" value="3" checked><span data-i18n="trainerDayWed">Wednesday</span></label><label><input type="checkbox" name="weekdays" value="4"><span data-i18n="trainerDayThu">Thursday</span></label><label><input type="checkbox" name="weekdays" value="5" checked><span data-i18n="trainerDayFri">Friday</span></label></div></fieldset>
+              <div class="field-grid"><label class="field"><span data-i18n="trainerFirstDate">First date</span><input id="repeat-start-date" name="start_date" type="date" lang="en-GB" required><small data-i18n="trainerDateFormat">DD/MM/YYYY</small></label><label class="field"><span data-i18n="trainerRepeatUntil">Repeat until</span><input id="repeat-until" name="repeat_until" type="date" lang="en-GB" required><small data-i18n="trainerDateFormat">DD/MM/YYYY</small></label></div>
+              <div class="field-grid"><label class="field"><span data-i18n="trainerStarts">Starts</span><input id="starts-at" name="start_time" type="time" required></label><label class="field"><span data-i18n="trainerEnds">Ends</span><input id="ends-at" name="end_time" type="time" required></label></div>
               <label class="field"><span data-i18n="trainerCapacity">Seat capacity</span><input name="capacity" type="number" min="1" max="500" value="12" required></label>
-              <button class="primary-button" id="create-button" type="submit" data-i18n="trainerPublish">Publish class</button><p id="form-message" class="feedback" role="status" aria-live="polite"></p>
+              <div class="recurrence-submit"><p id="recurrence-summary" class="field-hint" aria-live="polite"></p><button class="primary-button" id="create-button" type="submit" data-i18n="trainerPublish" disabled>Publish weekly schedule</button></div><p id="form-message" class="feedback" role="status" aria-live="polite"></p>
             </form>
           </section>
         </main>

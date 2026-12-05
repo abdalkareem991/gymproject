@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 auth_require_method('POST');
-$user = trainer_user();
+$user = trainer_management_user();
 auth_require_csrf();
 $input = auth_json_input();
 $classId = classes_id($input['class_id'] ?? null);
@@ -14,9 +14,13 @@ try {
     $query = $pdo->prepare('SELECT id, trainer_id, start_time AS starts_at, status FROM fitness_classes WHERE id = :id FOR UPDATE');
     $query->execute(['id' => $classId]);
     $class = $query->fetch();
-    if (!$class || !trainer_can_manage($user, $class)) {
+    if (!$class) {
         $pdo->rollBack();
         json_error('Class not found or access denied.', 404);
+    }
+    if (!trainer_can_manage($user, $class)) {
+        $pdo->rollBack();
+        json_error('Only the assigned trainer or an administrator can cancel this class.', 403);
     }
     if ($class['status'] !== 'SCHEDULED' || strtotime($class['starts_at'] . ' UTC') <= time()) {
         $pdo->rollBack();

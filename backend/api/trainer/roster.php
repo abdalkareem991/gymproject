@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 auth_require_method('GET');
-$user = trainer_user();
+$user = trainer_management_user();
 $classId = classes_id($_GET['class_id'] ?? null);
 
 try {
@@ -13,8 +13,11 @@ try {
     );
     $classQuery->execute(['id' => $classId]);
     $class = $classQuery->fetch();
-    if (!$class || !trainer_can_manage($user, $class)) {
+    if (!$class) {
         json_error('Class not found or access denied.', 404);
+    }
+    if (!trainer_can_manage($user, $class)) {
+        json_error('Only the assigned trainer or an administrator can view this roster.', 403);
     }
 
     $rosterQuery = db()->prepare(

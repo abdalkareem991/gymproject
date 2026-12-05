@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 auth_require_method('POST');
-$user = trainer_user();
+$user = trainer_management_user();
 auth_require_csrf();
 $input = auth_json_input();
 $bookingId = classes_id($input['booking_id'] ?? null, 'booking_id');
@@ -22,9 +22,13 @@ try {
     );
     $query->execute(['booking_id' => $bookingId]);
     $booking = $query->fetch();
-    if (!$booking || !trainer_can_manage($user, $booking)) {
+    if (!$booking) {
         $pdo->rollBack();
         json_error('Booking not found or access denied.', 404);
+    }
+    if (!trainer_can_manage($user, $booking)) {
+        $pdo->rollBack();
+        json_error('Only the assigned trainer or an administrator can record attendance.', 403);
     }
     if ($booking['class_status'] === 'CANCELLED' || strtotime($booking['starts_at'] . ' UTC') > time()) {
         $pdo->rollBack();

@@ -1,4 +1,4 @@
-import { translations } from "./translations.js?v=20261203-2";
+import { translations } from "./translations.js?v=20261205-3";
 
 window.smartGymTranslations = translations;
 
