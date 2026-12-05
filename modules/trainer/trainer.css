@@ -62,6 +62,7 @@ body.sidebar-collapsed .trainer-main-wrapper { margin-left:var(--sidebar-collaps
 .field input,.field textarea,.field select { width:100%; padding:.65rem .75rem; border:1px solid var(--color-border); border-radius:.7rem; background:var(--color-surface); color:var(--color-text); font:inherit; }
 .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
 .trainer-form .field:nth-child(1),.trainer-form .field:nth-child(2),.trainer-form .field-grid,.trainer-form .trainer-select-field,.trainer-form button,.trainer-form .feedback { grid-column:1/-1; }
+.trainer-form > .field[hidden] { display:none !important; }
 .feedback { min-height:1.3rem; margin:0; color:var(--color-text-muted); }
 .trainer-footer { padding:0 2rem 1.5rem; color:var(--color-text-muted); font-size:.72rem; }
 .trainer-shell .nav-icon { color:var(--color-text-muted); }
